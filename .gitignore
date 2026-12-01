@@ -112,3 +112,10 @@ InitTestScene*.unity*
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# Playtest tooling
+/Tools/playtest/node_modules/
+/Tools/playtest/output/
+
+# Burst intermediates written by WebGL builds
+/Data/

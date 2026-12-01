@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{{ PRODUCT_NAME }}}</title>
+  <link rel="icon" href="data:,">
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #24182a; }
+    #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; background: #2c1d2c; outline: none; }
+    #loading { position: fixed; left: 50%; bottom: 14%; transform: translateX(-50%); width: 420px; max-width: 80vw; text-align: center; }
+    #loading p { margin: 0 0 14px; color: #f2e1c2; font: 18px/1.2 monospace; }
+    #track { height: 18px; border: 3px solid #78501f; background: #2b1f17; box-shadow: inset 0 0 0 3px #c9954a; image-rendering: pixelated; }
+    #fill { height: 100%; width: 0; background: repeating-linear-gradient(90deg, #f2c272 0 12px, #e3a552 12px 24px); }
+  </style>
+</head>
+<body>
+  <canvas id="game" tabindex="-1"></canvas>
+  <div id="loading"><p id="label">Raising the islands</p><div id="track"><div id="fill"></div></div></div>
+  <script>
+    var canvas = document.querySelector("#game");
+    var fill = document.querySelector("#fill");
+    var label = document.querySelector("#label");
+    var config = {
+      dataUrl: "Build/{{{ DATA_FILENAME }}}",
+      frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+      codeUrl: "Build/{{{ CODE_FILENAME }}}",
+      streamingAssetsUrl: "StreamingAssets",
+      companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+      productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+      productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+    };
+    var script = document.createElement("script");
+    script.src = "Build/{{{ LOADER_FILENAME }}}";
+    script.onload = function () {
+      createUnityInstance(canvas, config, function (progress) {
+        fill.style.width = (100 * progress) + "%";
+      }).then(function (instance) {
+        window.unityInstance = instance;
+        document.querySelector("#loading").remove();
+        canvas.focus();
+      }).catch(function (message) {
+        label.textContent = message;
+      });
+    };
+    document.body.appendChild(script);
+  </script>
+</body>
+</html>

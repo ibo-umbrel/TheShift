@@ -1,0 +1,12 @@
+{
+  "name": "dawnreach-playtest",
+  "private": true,
+  "description": "Headless browser checks for the Dawnreach WebGL build: screenshots, scripted playtest, console and frame rate.",
+  "scripts": {
+    "shots": "node shots.mjs",
+    "playtest": "node playtest.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.58.2"
+  }
+}
