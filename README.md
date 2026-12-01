@@ -8,11 +8,11 @@
 
 | | |
 | --- | --- |
-| Version | 1.0.0 |
+| Version | 1.1.0 |
 | Platforms | Web browser (WebGL 2), Windows 10/11 (64-bit) |
 | Genre | Exploration, building, climbing |
 | Play time | About 5 to 10 minutes for a first climb |
-| Players | Single player |
+| Players | Single player, or up to 5 together over LAN (Windows) |
 | Input | Mouse and keyboard |
 | Engine | Unity 6, every texture, sound and model made in code and Blender |
 | Downloads | [GitHub releases](https://github.com/ibo-umbrel/TheShift/releases) |
@@ -50,8 +50,8 @@ On the way:
 
 | Setting | Value |
 | --- | --- |
-| Kind of project | HTML (upload `The-Shift-1.0.0-Web.zip`, tick "This file will be played in the browser") |
-| Also upload | `The-Shift-1.0.0-Windows.zip`, platform Windows |
+| Kind of project | HTML (upload `The-Shift-1.1.0-Web.zip`, tick "This file will be played in the browser") |
+| Also upload | `The-Shift-1.1.0-Windows.zip`, platform Windows |
 | Embed size | 1280 x 720, fullscreen button on, mobile friendly off |
 | Classification | Games |
 | Genre | Adventure |
@@ -64,7 +64,7 @@ On the way:
 
 **Windows**
 
-1. Download `The-Shift-1.0.0-Windows.zip` from the release page.
+1. Download `The-Shift-1.1.0-Windows.zip` from the release page.
 2. Extract the whole folder anywhere.
 3. Run `TheShift.exe`. No installer and no internet connection are needed.
 
@@ -75,7 +75,7 @@ Windows SmartScreen may warn about an unrecognised app because the build is not 
 
 Play it on the itch.io page, or run it yourself offline:
 
-1. Download and extract `The-Shift-1.0.0-Web.zip`.
+1. Download and extract `The-Shift-1.1.0-Web.zip`.
 2. Serve the extracted folder over HTTP, for example with Python:
 
    ```powershell
@@ -98,16 +98,38 @@ Opening `index.html` directly from disk does not work: browsers refuse to load W
 | --- | --- |
 | Look around | Mouse |
 | Walk | W A S D |
-| Run | Double-tap W |
+| Run | Hold Ctrl (Windows), or double-tap W |
 | Jump | Space |
 | Mine a block | Hold left mouse button |
 | Place a block | Right mouse button |
 | Choose a block | 1 to 9, or the mouse wheel |
 | Sneak (never walk off an edge) | Shift |
+| Torch on or off | F |
 | Pause | Esc |
 
 Look down past an edge and right-click to build outward. To climb, look straight down, jump and place a block
 beneath you.
+
+In the web version Ctrl does not run, because Ctrl+W closes the browser tab; double-tap W instead.
+
+## LAN multiplayer (Windows)
+
+Up to five players on the same local network can climb one world together, much like Minecraft's "Open to LAN".
+
+1. One player starts a climb, presses **Esc** and chooses **Open to LAN**. Their world keeps running and is now
+   announced on the network.
+2. Everyone else chooses **Join a LAN game** on the title screen and picks that world from the list.
+3. If the world does not show up (a firewall blocking discovery, another subnet, a VPN), choose **Direct connect**
+   and type the address the host sees in the top-left corner, such as `192.168.1.20:47820`. The port is optional
+   and defaults to 47820. The last address is remembered.
+
+Everyone shares the same islands: blocks mined or placed by anyone appear for all, and the sunset and the sky whale
+stay in step. Players who join later see every change made so far. Each player keeps their own pockets, and the menu
+no longer pauses the world while it is open to LAN. If the host leaves, the others return to the title screen.
+
+The game uses TCP port 47820 (or the next free port up to 47829, so a second world can be opened on the same
+computer) and UDP port 47821 for discovery. Windows Firewall asks the host to allow The Shift the
+first time a world is opened; allow it on private networks.
 
 ## Screenshots
 
@@ -124,4 +146,4 @@ whale passing; the icon is a tuft from the hanging garden.
 
 ## Release notes
 
-See [DEVLOG.md](DEVLOG.md) for the full development log of version 1.0.0.
+See [DEVLOG.md](DEVLOG.md) for what changed in version 1.1.0 and the full development log of version 1.0.0.

@@ -168,6 +168,8 @@ namespace TheShift.UI
     public sealed class MenuList
     {
         public readonly List<UIButton> Buttons = new List<UIButton>();
+        /// <summary>Off while a text field is in use, so typing W, S or Space does not move or press buttons.</summary>
+        public bool KeyboardEnabled = true;
         private int _selected = -1;
         private Vector2 _lastPointer;
 
@@ -181,7 +183,7 @@ namespace TheShift.UI
             Vector2 pointer = Pointer.Position;
             bool pointerMoved = (pointer - _lastPointer).sqrMagnitude > 1f || Pointer.Pressed;
             _lastPointer = pointer;
-            var kb = Keyboard.current;
+            var kb = KeyboardEnabled ? Keyboard.current : null;
             if (kb != null)
             {
                 int dir = 0;
@@ -232,6 +234,129 @@ namespace TheShift.UI
         public void SelectFirst()
         {
             _selected = 0;
+        }
+    }
+
+    /// <summary>
+    /// A one-line text box in the carved-stone style, for typing an address. Takes characters from the Input
+    /// System's text events while attached; Backspace repeats when held, Ctrl+V pastes and Enter submits.
+    /// </summary>
+    public sealed class UITextField
+    {
+        public readonly RectTransform Root;
+        public Action OnSubmit;
+        public int MaxLength = 48;
+        public Func<char, bool> Accepts = c => char.IsLetterOrDigit(c) || c == '.' || c == ':' || c == '-' || c == '_';
+
+        private readonly PixelText _text;
+        private readonly string _placeholder;
+        private string _value = "";
+        private bool _attached;
+        private float _blink;
+        private float _repeat;
+
+        public string Value
+        {
+            get => _value;
+            set => _value = value ?? "";
+        }
+
+        public UITextField(Transform parent, Vector2 anchor, Vector2 position, Vector2 size, string placeholder)
+        {
+            _placeholder = placeholder;
+            Root = UIFactory.Rect("Text field", parent, anchor, new Vector2(0.5f, 0.5f), position, size);
+            UIFactory.Panel(Root, PanelKind.Stone, Color.white);
+            var textRt = UIFactory.Rect("Text", Root, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(24f, 2f), new Vector2(size.x - 48f, size.y - 16f));
+            _text = UIFactory.Text(textRt, "", 3f, UIArt.Cream, TextAlign.Left);
+            _text.ShadowColor = new Color(0f, 0f, 0f, 0.7f);
+        }
+
+        public void Attach()
+        {
+            if (_attached || Keyboard.current == null)
+            {
+                return;
+            }
+            Keyboard.current.onTextInput += OnCharacter;
+            _attached = true;
+        }
+
+        public void Detach()
+        {
+            if (!_attached)
+            {
+                return;
+            }
+            if (Keyboard.current != null)
+            {
+                Keyboard.current.onTextInput -= OnCharacter;
+            }
+            _attached = false;
+        }
+
+        private void OnCharacter(char c)
+        {
+            if (c < 32 || _value.Length >= MaxLength || !Accepts(c))
+            {
+                return;
+            }
+            _value += c;
+            _blink = 0f;
+        }
+
+        public void Tick(float dt)
+        {
+            var kb = Keyboard.current;
+            if (_attached && kb != null)
+            {
+                if (kb.backspaceKey.wasPressedThisFrame)
+                {
+                    Backspace();
+                    _repeat = 0.45f;
+                }
+                else if (kb.backspaceKey.isPressed)
+                {
+                    _repeat -= dt;
+                    if (_repeat <= 0f)
+                    {
+                        Backspace();
+                        _repeat = 0.05f;
+                    }
+                }
+                bool ctrl = kb.leftCtrlKey.isPressed || kb.rightCtrlKey.isPressed;
+                if (ctrl && kb.vKey.wasPressedThisFrame)
+                {
+                    foreach (char c in GUIUtility.systemCopyBuffer ?? "")
+                    {
+                        OnCharacter(c);
+                    }
+                }
+                if (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame)
+                {
+                    OnSubmit?.Invoke();
+                }
+            }
+            _blink += dt;
+            bool caret = _attached && (_blink % 1f) < 0.55f;
+            if (_value.Length == 0)
+            {
+                _text.Text = caret ? "_" : _placeholder;
+                _text.color = caret ? UIArt.Cream : new Color(0.85f, 0.78f, 0.66f, 0.55f);
+            }
+            else
+            {
+                _text.Text = _value + (caret ? "_" : "");
+                _text.color = UIArt.Cream;
+            }
+        }
+
+        private void Backspace()
+        {
+            if (_value.Length > 0)
+            {
+                _value = _value.Substring(0, _value.Length - 1);
+                _blink = 0f;
+            }
         }
     }
 }

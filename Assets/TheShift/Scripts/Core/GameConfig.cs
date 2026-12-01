@@ -54,5 +54,27 @@ namespace TheShift
         public const float BlockLightRadius = 7.5f;
 
         public const float SummitReachRadius = 3.2f;
+
+        // Audio mix. Master scales everything; the others scale their group on top of it.
+        public const float MasterVolume = 0.7f;
+        public const float SfxVolume = 0.7f;
+        public const float AmbienceVolume = 0.8f;
+        public const float MusicVolume = 0.75f;
+        // How far the whale's song carries, and how quiet it gets at that range (it never fades out completely).
+        public const float WhaleHearingDistance = 650f;
+        public const float WhaleFarVolume = 0.4f;
+
+        // Torch, toggled with F.
+        public const float TorchRange = 13f;
+        public const float TorchIntensity = 1.35f;
+        public static readonly Color TorchColor = new Color(1f, 0.62f, 0.3f);
+
+        // LAN multiplayer (Windows build). Discovery broadcasts on its own UDP port; games run over TCP.
+        public const int LanGamePort = 47820;
+        public const int LanDiscoveryPort = 47821;
+        public const int LanMaxPlayers = 5;
+        // If the game port is taken (a second world on one computer), the next ports up to this many are tried.
+        public const int LanPortRange = 10;
+        public const float LanStateRate = 20f;
     }
 }

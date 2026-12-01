@@ -102,13 +102,18 @@ namespace TheShift.Environment
             _finLeft = Find(_model, "Fin_L");
             _finRight = Find(_model, "Fin_R");
 
+            // Mostly non-positional so the song carries across the whole sky; the 3D share only gives it a direction.
+            // Distance is handled in UpdateVoice with a gentle curve, so Unity's own rolloff is kept flat.
             _voice = gameObject.AddComponent<AudioSource>();
-            _voice.spatialBlend = 0.75f;
-            _voice.rolloffMode = AudioRolloffMode.Linear;
-            _voice.minDistance = 40f;
-            _voice.maxDistance = 520f;
+            _voice.spatialBlend = 0.45f;
+            _voice.rolloffMode = AudioRolloffMode.Custom;
+            _voice.SetCustomCurve(AudioSourceCurveType.CustomRolloff, AnimationCurve.Constant(0f, 1f, 1f));
+            _voice.minDistance = 1f;
+            _voice.maxDistance = GameConfig.WhaleHearingDistance;
             _voice.dopplerLevel = 0f;
-            _voice.volume = 0.9f;
+            _voice.spread = 120f;
+            _voice.priority = 0;
+            _voice.volume = 1f;
             UseTitlePath();
         }
 
@@ -145,7 +150,14 @@ namespace TheShift.Environment
         {
             SetPath(LoopPoints);
             _distance = _cumulative[0] + 10f;
-            _nextCall = Time.time + 22f;
+            _nextCall = Time.time + 12f;
+        }
+
+        /// <summary>How far along its loop the whale is, so guests on a LAN game see it in the same place.</summary>
+        public float PathDistance
+        {
+            get => _distance;
+            set => _distance = value;
         }
 
         /// <summary>Moves the whale to a point of its loop (used for screenshots).</summary>
@@ -265,12 +277,23 @@ namespace TheShift.Environment
                 _finRight.localRotation = Quaternion.Euler(0, 0, -fin - 6f);
             }
 
+            UpdateVoice();
+        }
+
+        private void UpdateVoice()
+        {
+            var listener = Camera.main != null ? Camera.main.transform.position : transform.position;
+            float distance = Vector3.Distance(listener, transform.position);
+            float closeness = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(60f, GameConfig.WhaleHearingDistance, distance));
+            _voice.volume = Mathf.Lerp(GameConfig.WhaleFarVolume, 1f, closeness);
+
             if (Time.time > _nextCall && transform.position.y > GameConfig.CloudSeaHeight - 10f)
             {
                 _voice.clip = SoundBank.Get(SoundId.WhaleCall);
-                _voice.pitch = Random.Range(0.92f, 1.05f);
+                _voice.pitch = Random.Range(0.94f, 1.04f);
                 _voice.Play();
-                _nextCall = Time.time + Random.Range(24f, 38f);
+                AudioManager.Instance?.Duck(_voice.clip.length * 0.7f);
+                _nextCall = Time.time + Random.Range(20f, 32f);
             }
         }
     }

@@ -22,6 +22,7 @@ namespace TheShift.Player
         public bool PausePressed;
         public bool ConfirmPressed;
         public bool JournalPressed;
+        public bool TorchPressed;
 
         /// <summary>When set, the playtest owns these values and devices are ignored.</summary>
         public bool Scripted;
@@ -51,6 +52,7 @@ namespace TheShift.Player
             PausePressed = false;
             ConfirmPressed = false;
             JournalPressed = false;
+            TorchPressed = false;
 
             var kb = Keyboard.current;
             var mouse = Mouse.current;
@@ -65,7 +67,7 @@ namespace TheShift.Player
                 }
                 JumpPressed = kb.spaceKey.wasPressedThisFrame;
                 JumpHeld = kb.spaceKey.isPressed;
-                // Run by double-tapping W. Ctrl is avoided: in a browser Ctrl+W closes the tab.
+                // Run by double-tapping W, or by holding Ctrl outside the browser (there Ctrl+W closes the tab).
                 if (kb.wKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame)
                 {
                     float now = Time.unscaledTime;
@@ -77,6 +79,10 @@ namespace TheShift.Player
                     _sprintLatched = false;
                 }
                 Sprint = _sprintLatched;
+#if !UNITY_WEBGL || UNITY_EDITOR
+                Sprint |= kb.leftCtrlKey.isPressed || kb.rightCtrlKey.isPressed;
+#endif
+                TorchPressed = kb.fKey.wasPressedThisFrame;
                 Sneak = kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed;
                 PausePressed = kb.escapeKey.wasPressedThisFrame || kb.pKey.wasPressedThisFrame;
                 ConfirmPressed = kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame;

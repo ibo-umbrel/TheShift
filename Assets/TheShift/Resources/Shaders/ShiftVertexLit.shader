@@ -66,6 +66,7 @@ Shader "TheShift/VertexLit"
                 // Vertex colours are authored in sRGB (Blender, code); the project renders in linear space.
                 float3 albedo = SRGBToLinear(i.color.rgb) * _Tint.rgb;
                 float3 color = albedo * (mainLight.color * ndl * mainLight.shadowAttenuation + ShiftAmbient(n) * 0.95);
+                color += albedo * ShiftTorchLight(i.positionWS, n);
                 color += albedo * i.color.a * _Emission;
                 if (_NoFog < 0.5)
                 {

@@ -8,11 +8,15 @@ namespace TheShift.Audio
     {
         public static AudioManager Instance { get; private set; }
 
-        private const int PoolSize = 20;
+        private const int PoolSize = 24;
+        // Lower numbers win when Unity runs out of voices: the bed of the mix must never drop out under effects.
+        private const int AmbiencePriority = 16;
+        private const int MusicPriority = 32;
+        private const int EffectPriority = 128;
         private AudioSource[] _pool;
-        private int _next;
 
         private AudioSource _wind;
+        private AudioSource _bed;
         private AudioSource _fallWind;
         private AudioSource _crickets;
         private AudioSource _musicPad;
@@ -25,6 +29,8 @@ namespace TheShift.Audio
         private float _nextBird;
         private int _chordIndex;
         private float _musicVolume = 1f;
+        private float _duckUntil;
+        private float _duck = 1f;
 
         public float FallIntensity { get; set; }
         public float NightAmount { get; set; }
@@ -42,6 +48,7 @@ namespace TheShift.Audio
         public void Initialise(Transform listener)
         {
             _listener = listener;
+            AudioListener.volume = GameConfig.MasterVolume;
             _pool = new AudioSource[PoolSize];
             for (int i = 0; i < PoolSize; i++)
             {
@@ -53,16 +60,20 @@ namespace TheShift.Audio
                 s.rolloffMode = AudioRolloffMode.Linear;
                 s.minDistance = 2f;
                 s.maxDistance = 40f;
+                s.priority = EffectPriority;
                 _pool[i] = s;
             }
-            _wind = Loop("Wind", SoundId.WindLoop, 0.25f);
+            _wind = Loop("Wind", SoundId.WindLoop, 0.05f);
+            _bed = Loop("Ambient bed", SoundId.AmbientBed, 0f);
             _fallWind = Loop("Fall wind", SoundId.FallWindLoop, 0f);
             _crickets = Loop("Crickets", SoundId.CricketsLoop, 0f);
             _musicPad = Make2D("Music pad");
+            _musicPad.priority = MusicPriority;
             _musicNotes = new AudioSource[4];
             for (int i = 0; i < _musicNotes.Length; i++)
             {
                 _musicNotes[i] = Make2D($"Music note {i}");
+                _musicNotes[i].priority = MusicPriority;
             }
             _nextNote = Time.time + 3f;
             _nextPad = Time.time + 1f;
@@ -85,8 +96,29 @@ namespace TheShift.Audio
             s.clip = SoundBank.Get(id);
             s.loop = true;
             s.volume = volume;
+            s.priority = AmbiencePriority;
             s.Play();
             return s;
+        }
+
+        /// <summary>
+        /// Sets a loop's volume and pauses it while silent, so loops that are not heard (crickets by day, the fall
+        /// wind) do not hold voices that effects need.
+        /// </summary>
+        private static void SetLoopVolume(AudioSource source, float target, float speed)
+        {
+            source.volume = Mathf.MoveTowards(source.volume, target, speed);
+            if (source.volume <= 0.0005f && target <= 0.0005f)
+            {
+                if (source.isPlaying)
+                {
+                    source.Pause();
+                }
+            }
+            else if (!source.isPlaying)
+            {
+                source.UnPause();
+            }
         }
 
         /// <summary>Non-positional sound, with random pitch so repeats never sound identical.</summary>
@@ -101,7 +133,7 @@ namespace TheShift.Audio
             s.transform.position = _listener != null ? _listener.position : Vector3.zero;
             s.spatialBlend = 0f;
             s.clip = clip;
-            s.volume = volume;
+            s.volume = volume * GameConfig.SfxVolume;
             s.pitch = pitch * (1f + Random.Range(-pitchJitter, pitchJitter));
             s.Play();
         }
@@ -119,16 +151,33 @@ namespace TheShift.Audio
             s.maxDistance = maxDistance;
             s.minDistance = Mathf.Min(3f, maxDistance * 0.1f);
             s.clip = clip;
-            s.volume = volume;
+            s.volume = volume * GameConfig.SfxVolume;
             s.pitch = pitch * (1f + Random.Range(-pitchJitter, pitchJitter));
             s.Play();
         }
 
+        /// <summary>
+        /// A free source, or if all are busy, the one closest to finishing. Taking slots strictly in turn used to cut
+        /// long sounds (bells, the summit chord) off in the middle whenever footsteps and mining came fast.
+        /// </summary>
         private AudioSource NextSource()
         {
-            var s = _pool[_next];
-            _next = (_next + 1) % _pool.Length;
-            return s;
+            AudioSource best = null;
+            float bestRemaining = float.MaxValue;
+            foreach (var s in _pool)
+            {
+                if (!s.isPlaying)
+                {
+                    return s;
+                }
+                float remaining = s.clip != null ? (s.clip.length - s.time) / Mathf.Max(0.01f, Mathf.Abs(s.pitch)) : 0f;
+                if (remaining < bestRemaining)
+                {
+                    bestRemaining = remaining;
+                    best = s;
+                }
+            }
+            return best;
         }
 
         public static SoundId FootFor(SoundMaterial m)
@@ -173,6 +222,12 @@ namespace TheShift.Audio
             _musicVolume = v;
         }
 
+        /// <summary>Softens ambience and music for a while, so a featured sound (the whale's song) stands out.</summary>
+        public void Duck(float seconds)
+        {
+            _duckUntil = Mathf.Max(_duckUntil, Time.unscaledTime + seconds);
+        }
+
         private void Update()
         {
             if (_listener == null)
@@ -180,16 +235,22 @@ namespace TheShift.Audio
                 return;
             }
             float altitude = _listener.position.y;
-            float windTarget = Mathf.Lerp(0.12f, 0.32f, Mathf.InverseLerp(40f, 160f, altitude)) * (1f - FallIntensity);
-            _wind.volume = Mathf.MoveTowards(_wind.volume, windTarget, Time.deltaTime * 0.5f);
-            _fallWind.volume = Mathf.MoveTowards(_fallWind.volume, FallIntensity * 0.9f, Time.deltaTime * 2f);
-            _fallWind.pitch = 0.8f + FallIntensity * 0.6f;
-            _crickets.volume = Mathf.MoveTowards(_crickets.volume, NightAmount * 0.22f * (1f - FallIntensity), Time.deltaTime * 0.3f);
+            // A gentle dip only: deep ducking read as the sound cutting out.
+            _duck = Mathf.MoveTowards(_duck, Time.unscaledTime < _duckUntil ? 0.75f : 1f, Time.unscaledDeltaTime * 0.25f);
+            float ambience = GameConfig.AmbienceVolume * _duck * (1f - FallIntensity);
+            float windTarget = Mathf.Lerp(0.07f, 0.16f, Mathf.InverseLerp(40f, 160f, altitude)) * ambience;
+            SetLoopVolume(_wind, windTarget, Time.deltaTime * 0.2f);
+            // The calm bed sits a little lower at night, when the crickets and the stars take over.
+            float bedTarget = Mathf.Lerp(0.2f, 0.15f, NightAmount) * ambience;
+            SetLoopVolume(_bed, bedTarget, Time.deltaTime * 0.1f);
+            SetLoopVolume(_fallWind, FallIntensity * 0.5f, Time.deltaTime * 2f);
+            _fallWind.pitch = 0.85f + FallIntensity * 0.35f;
+            SetLoopVolume(_crickets, NightAmount * 0.11f * ambience, Time.deltaTime * 0.3f);
 
             if (Time.time > _nextBird && NightAmount < 0.4f && FallIntensity < 0.1f)
             {
                 Vector3 offset = Quaternion.Euler(0, Random.Range(0f, 360f), 0) * new Vector3(0, Random.Range(2f, 8f), Random.Range(10f, 25f));
-                PlayAt(SoundId.Bird, _listener.position + offset, 0.35f * (1f - NightAmount), 0.15f, 60f);
+                PlayAt(SoundId.Bird, _listener.position + offset, 0.25f * (1f - NightAmount), 0.15f, 60f);
                 _nextBird = Time.time + Random.Range(7f, 16f);
             }
             UpdateMusic();
@@ -197,13 +258,13 @@ namespace TheShift.Audio
 
         private void UpdateMusic()
         {
-            float volume = (MusicEnabled ? 1f : 0f) * _musicVolume * (1f - FallIntensity);
+            float volume = (MusicEnabled ? 1f : 0f) * _musicVolume * GameConfig.MusicVolume * _duck * (1f - FallIntensity);
             if (Time.time > _nextPad)
             {
                 _chordIndex = (_chordIndex + 1) % ChordRoots.Length;
                 _musicPad.clip = SoundBank.Get(SoundId.Pad);
                 _musicPad.pitch = Mathf.Pow(2f, ChordRoots[_chordIndex] / 12f);
-                _musicPad.volume = 0.16f * volume;
+                _musicPad.volume = 0.12f * volume;
                 if (volume > 0.01f)
                 {
                     _musicPad.Play();
@@ -221,7 +282,7 @@ namespace TheShift.Audio
                     _noteIndex = (_noteIndex + 1) % _musicNotes.Length;
                     s.clip = SoundBank.Get(SoundId.Pluck);
                     s.pitch = Mathf.Pow(2f, (degree + octave + ChordRoots[_chordIndex] * 0) / 12f);
-                    s.volume = Random.Range(0.08f, 0.14f) * volume;
+                    s.volume = Random.Range(0.06f, 0.1f) * volume;
                     s.Play();
                 }
                 float spacing = NightAmount > 0.6f ? 1.4f : 0.9f;

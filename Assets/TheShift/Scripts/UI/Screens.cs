@@ -52,7 +52,9 @@ namespace TheShift.UI
     {
         public Action OnBegin;
         public Action OnQuit;
+        public Action OnJoinLan;
         private readonly UIButton _begin;
+        private readonly UIButton _join;
         private readonly RectTransform _loading;
         private readonly RectTransform _loadingFill;
         private readonly PixelText _loadingText;
@@ -73,7 +75,10 @@ namespace TheShift.UI
             _begin.OnClick = () => OnBegin?.Invoke();
             Menu.Add(_begin);
 #if !UNITY_WEBGL
-            var quit = new UIButton(Root, "Quit", new Vector2(0.5f, 0.5f), new Vector2(-400f, -252f), new Vector2(300f, 72f), 3f);
+            _join = new UIButton(Root, "Join a LAN game", new Vector2(0.5f, 0.5f), new Vector2(-400f, -246f), new Vector2(400f, 72f), 3f);
+            _join.OnClick = () => OnJoinLan?.Invoke();
+            Menu.Add(_join);
+            var quit = new UIButton(Root, "Quit", new Vector2(0.5f, 0.5f), new Vector2(-400f, -332f), new Vector2(300f, 72f), 3f);
             quit.OnClick = () => OnQuit?.Invoke();
             Menu.Add(quit);
 #endif
@@ -91,7 +96,14 @@ namespace TheShift.UI
         {
             _loading.gameObject.SetActive(!done);
             _begin.Root.gameObject.SetActive(done);
+            _join?.Root.gameObject.SetActive(done);
             _loadingFill.sizeDelta = new Vector2(420f * progress, 14f);
+        }
+
+        /// <summary>Replaces the tagline with a message, such as why a LAN game ended.</summary>
+        public void SetNotice(string text)
+        {
+            _tagline.Text = text;
         }
     }
 
@@ -99,6 +111,8 @@ namespace TheShift.UI
     {
         public Action OnResume;
         public Action OnTitle;
+        public Action OnOpenLan;
+        private readonly UIButton _lan;
 
         public PauseMenu(Transform canvas)
         {
@@ -113,9 +127,26 @@ namespace TheShift.UI
             var back = new UIButton(Root, "Back to the title", new Vector2(0.5f, 0.5f), new Vector2(-300f, -80f), new Vector2(400f, 72f), 3f);
             back.OnClick = () => OnTitle?.Invoke();
             Menu.Add(back);
-            var hint = UIFactory.Label("Click hint", Root, new Vector2(0.5f, 0.5f), new Vector2(-300f, -170f), new Vector2(600f, 30f), "Click the game to keep climbing", 2f, new Color(1f, 0.9f, 0.75f), TextAlign.Center);
+#if !UNITY_WEBGL
+            _lan = new UIButton(Root, "Open to LAN", new Vector2(0.5f, 0.5f), new Vector2(-300f, -170f), new Vector2(400f, 72f), 3f);
+            _lan.OnClick = () => OnOpenLan?.Invoke();
+            Menu.Add(_lan);
+#endif
+            var hint = UIFactory.Label("Click hint", Root, new Vector2(0.5f, 0.5f), new Vector2(-300f, _lan != null ? -250f : -170f), new Vector2(600f, 30f), "Click the game to keep climbing", 2f, new Color(1f, 0.9f, 0.75f), TextAlign.Center);
             hint.ShadowColor = new Color(0f, 0f, 0f, 0.8f);
             ControlsCard.Build(Root, new Vector2(0.5f, 0.5f), new Vector2(330f, 0f));
+        }
+
+        /// <summary>Updates the LAN button: open the world, show it is open, or hide it while visiting someone else.</summary>
+        public void SetLanState(bool visible, string label, bool interactable)
+        {
+            if (_lan == null)
+            {
+                return;
+            }
+            _lan.Root.gameObject.SetActive(visible);
+            _lan.Label.Text = label;
+            _lan.Interactable = interactable;
         }
     }
 

@@ -89,6 +89,7 @@ float4 VoxelFrag(Varyings i) : SV_Target
     // Even sealed caves keep a trace of light so the player is never blind.
     ambient += ShiftAmbient(normalWS) * 0.035 * ao;
     float3 glow = i.light.rgb * i.light.rgb * 1.6 * lerp(0.6, 1.0, ao) * (0.55 + _ShiftGlow.z * 0.45);
+    glow += ShiftTorchLight(i.positionWS, normalWS) * lerp(0.5, 1.0, ao);
 
     float3 color = albedo * (sun + ambient + glow);
 #ifndef SHIFT_CUTOUT

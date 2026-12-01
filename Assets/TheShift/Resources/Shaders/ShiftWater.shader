@@ -94,7 +94,7 @@ Shader "TheShift/Water"
                 float spec = pow(saturate(dot(n, h)), 180.0) * 4.0 * shadow;
 
                 float3 body = lerp(_DeepColor.rgb, _ShallowColor.rgb, 0.35 + 0.3 * n.x);
-                float3 lit = body * (ShiftAmbient(float3(0, 1, 0)) * (0.4 + 0.6 * i.sky) + mainLight.color * 0.35 * shadow);
+                float3 lit = body * (ShiftAmbient(float3(0, 1, 0)) * (0.4 + 0.6 * i.sky) + mainLight.color * 0.35 * shadow + ShiftTorchLight(i.positionWS, n) * 0.6);
                 float3 color = lerp(lit, skyRefl * (0.4 + 0.6 * i.sky), fresnel) + mainLight.color * spec;
                 color = ShiftApplyFog(color, i.positionWS);
                 return float4(color, saturate(_Alpha + fresnel * 0.2));

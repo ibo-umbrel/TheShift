@@ -16,6 +16,9 @@ namespace TheShift.Player
         private MeshFilter _heldFilter;
         private Material _litMaterial;
         private BlockType _heldType = BlockType.Air;
+        private Transform _torch;
+        private Transform _flame;
+        private bool _torchOn;
 
         private float _swing = -1f;
         private float _place = -1f;
@@ -75,7 +78,65 @@ namespace TheShift.Player
             heldRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             _heldBlock = held.transform;
             _heldBlock.gameObject.SetActive(false);
+            BuildTorch();
             _left.gameObject.SetActive(false);
+        }
+
+        /// <summary>A small voxel torch for the left hand: a wooden stick, a wrapped head and a glowing flame.</summary>
+        private void BuildTorch()
+        {
+            _torch = new GameObject("Torch").transform;
+            _torch.SetParent(_left, false);
+            _torch.localPosition = new Vector3(0.01f, 0.0f, 0.1f);
+            _torch.localRotation = Quaternion.Euler(20f, 0f, 6f);
+            var stickMaterial = _litMaterial;
+            var flameMaterial = new Material(_litMaterial) { name = "Torch flame" };
+            flameMaterial.SetFloat("_Emission", 2.6f);
+
+            var verts = new List<Vector3>();
+            var normals = new List<Vector3>();
+            var colors = new List<Color>();
+            var uvs = new List<Vector2>();
+            var tris = new List<int>();
+            MeshUtil.AddBox(verts, normals, colors, uvs, tris, new Vector3(0, 0.08f, 0), new Vector3(0.045f, 0.36f, 0.045f), new Color(0.48f, 0.32f, 0.18f, 0f));
+            MeshUtil.AddBox(verts, normals, colors, uvs, tris, new Vector3(0, 0.26f, 0), new Vector3(0.065f, 0.06f, 0.065f), new Color(0.3f, 0.2f, 0.13f, 0f));
+            AddPart(_torch, "Stick", verts, normals, colors, uvs, tris, stickMaterial);
+
+            verts.Clear(); normals.Clear(); colors.Clear(); uvs.Clear(); tris.Clear();
+            MeshUtil.AddBox(verts, normals, colors, uvs, tris, new Vector3(0, 0.03f, 0), new Vector3(0.07f, 0.07f, 0.07f), new Color(1f, 0.55f, 0.18f, 1f));
+            MeshUtil.AddBox(verts, normals, colors, uvs, tris, new Vector3(0, 0.08f, 0), new Vector3(0.045f, 0.05f, 0.045f), new Color(1f, 0.82f, 0.4f, 1f));
+            MeshUtil.AddBox(verts, normals, colors, uvs, tris, new Vector3(0, 0.115f, 0), new Vector3(0.022f, 0.03f, 0.022f), new Color(1f, 0.95f, 0.7f, 1f));
+            _flame = new GameObject("Flame").transform;
+            _flame.SetParent(_torch, false);
+            _flame.localPosition = new Vector3(0, 0.29f, 0);
+            AddPart(_flame, "Flame mesh", verts, normals, colors, uvs, tris, flameMaterial);
+            _torch.gameObject.SetActive(false);
+        }
+
+        private static void AddPart(Transform parent, string name, List<Vector3> verts, List<Vector3> normals, List<Color> colors, List<Vector2> uvs, List<int> tris, Material material)
+        {
+            var mesh = new Mesh { name = name };
+            mesh.SetVertices(verts);
+            mesh.SetNormals(normals);
+            mesh.SetColors(colors);
+            mesh.SetUVs(0, uvs);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateBounds();
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = material;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
+        /// <summary>While the torch is lit the left hand holds it instead of the block (the hotbar still shows it).</summary>
+        public void SetTorch(bool on)
+        {
+            _torchOn = on;
+            _torch.gameObject.SetActive(on);
+            _heldBlock.gameObject.SetActive(_heldType != BlockType.Air && !on);
+            _left.gameObject.SetActive(on || _heldType != BlockType.Air || _fall > 0.01f);
         }
 
         private Transform BuildArm(string name, bool right)
@@ -137,8 +198,8 @@ namespace TheShift.Player
         public void SetHeldBlock(ItemStack stack)
         {
             BlockType type = stack.IsEmpty ? BlockType.Air : stack.Type;
-            _left.gameObject.SetActive(type != BlockType.Air || _fall > 0.01f);
-            _heldBlock.gameObject.SetActive(type != BlockType.Air);
+            _left.gameObject.SetActive(type != BlockType.Air || _fall > 0.01f || _torchOn);
+            _heldBlock.gameObject.SetActive(type != BlockType.Air && !_torchOn);
             if (type == _heldType || type == BlockType.Air)
             {
                 _heldType = type;
@@ -250,9 +311,14 @@ namespace TheShift.Player
                 rRot = Quaternion.Slerp(rRot, rF, _fall);
                 lRot = Quaternion.Slerp(lRot, lF, _fall);
             }
-            else if (_heldType == BlockType.Air)
+            else if (_heldType == BlockType.Air && !_torchOn)
             {
                 _left.gameObject.SetActive(false);
+            }
+            if (_torchOn)
+            {
+                float t = Time.time;
+                _flame.localScale = new Vector3(1f + Mathf.Sin(t * 17f) * 0.08f, 1f + Mathf.PerlinNoise(t * 9f, 0.2f) * 0.3f, 1f + Mathf.Sin(t * 13f + 1f) * 0.08f);
             }
 
             _right.localPosition = rPos;

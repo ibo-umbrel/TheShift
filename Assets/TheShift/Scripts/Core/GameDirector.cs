@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using TheShift.Audio;
 using TheShift.Environment;
+using TheShift.Network;
 using TheShift.Player;
 using TheShift.UI;
 using TheShift.World;
@@ -41,6 +42,8 @@ namespace TheShift
         public DayNightCycle Cycle => _cycle;
         public WhaleController Whale => _whale;
         public Hud Hud => _hud;
+        public PlayerTorch Torch => _torch;
+        public LanSession Lan => _lan;
         public List<Creature> Creatures { get; } = new List<Creature>();
         public float AverageFps { get; private set; }
         public float WorstFrameMs { get; private set; }
@@ -52,6 +55,7 @@ namespace TheShift
         private PlayerController _player;
         private PlayerInteraction _interaction;
         private FirstPersonHands _hands;
+        private PlayerTorch _torch;
         private FallSequence _fall;
         private WhaleController _whale;
         private Beacon _beacon;
@@ -62,6 +66,11 @@ namespace TheShift
         private EndingScreen _ending;
         private Fader _fader;
         private Canvas _canvas;
+        private LanSession _lan;
+        private LanBrowserScreen _lanBrowser;
+        private DirectConnectScreen _directConnect;
+        private LanDiscovery.Listener _lanListener;
+        private PlayerTags _playerTags;
 
         private readonly HashSet<string> _visited = new HashSet<string>();
         private readonly HashSet<string> _hintsShown = new HashSet<string>();
@@ -70,6 +79,7 @@ namespace TheShift
         private float _endingTime;
         private Vector3 _endingFrom;
         private bool _transitioning;
+        private bool _reloading;
         private float _fpsTimer;
         private int _fpsFrames;
         private float _worstThisWindow;
@@ -89,6 +99,12 @@ namespace TheShift
         private void Awake()
         {
             Instance = this;
+        }
+
+        private void OnDestroy()
+        {
+            _lanListener?.Dispose();
+            _lanListener = null;
         }
 
         private IEnumerator Start()
@@ -116,7 +132,13 @@ namespace TheShift
             var audio = new GameObject("Audio").AddComponent<AudioManager>();
             audio.Initialise(_camera.transform);
 
+            new GameObject("Torch lights").AddComponent<TorchLights>();
             BuildUi();
+            if (!string.IsNullOrEmpty(LanSession.LastDisconnectReason))
+            {
+                _title.SetNotice(LanSession.LastDisconnectReason);
+                LanSession.LastDisconnectReason = null;
+            }
             _title.Show();
             _title.SetLoading(0f, false);
             State = GameState.Title;
@@ -150,6 +172,7 @@ namespace TheShift
 
             BuildPlayer(layout);
             SpawnCreatures(layout);
+            BuildLan();
 
             var ambient = new GameObject("Ambient motes").AddComponent<AmbientParticles>();
             ambient.Initialise(_camera.transform, _cycle);
@@ -194,9 +217,18 @@ namespace TheShift
             _title = new TitleScreen(_canvas.transform);
             _title.OnBegin = BeginClimb;
             _title.OnQuit = Application.Quit;
+            _title.OnJoinLan = OpenLanBrowser;
             _pause = new PauseMenu(_canvas.transform);
             _pause.OnResume = Resume;
             _pause.OnTitle = BackToTitle;
+            _pause.OnOpenLan = OpenToLan;
+            _lanBrowser = new LanBrowserScreen(_canvas.transform);
+            _lanBrowser.OnJoin = JoinLanGame;
+            _lanBrowser.OnBack = CloseLanBrowser;
+            _lanBrowser.OnDirect = OpenDirectConnect;
+            _directConnect = new DirectConnectScreen(_canvas.transform);
+            _directConnect.OnJoin = JoinByAddress;
+            _directConnect.OnBack = CloseDirectConnect;
             _ending = new EndingScreen(_canvas.transform);
             _ending.OnExplore = KeepExploring;
             _ending.OnTitle = BackToTitle;
@@ -220,6 +252,9 @@ namespace TheShift
 
             _interaction = go.AddComponent<PlayerInteraction>();
             _interaction.Initialise(_player, _world, _hands);
+
+            _torch = go.AddComponent<PlayerTorch>();
+            _torch.Initialise(_player, _hands);
             _interaction.HintRequested += OnHintRequested;
 
             _fall = go.AddComponent<FallSequence>();
@@ -250,6 +285,32 @@ namespace TheShift
                 Creatures.Add(creature);
                 i++;
             }
+        }
+
+        private void BuildLan()
+        {
+#if !UNITY_WEBGL || UNITY_EDITOR
+            _lan = new GameObject("LAN session").AddComponent<LanSession>();
+            _lan.Initialise(_world, _player, _interaction, _torch, _cycle, _whale);
+            _lan.Joined += OnLanJoined;
+            _lan.JoinFailed += reason =>
+            {
+                if (_directConnect.Shown)
+                {
+                    _directConnect.SetStatus($"Could not join: {reason}", false);
+                    return;
+                }
+                _lanBrowser.SetStatus($"Could not join: {reason}");
+                _lanStatusClearAt = Time.unscaledTime + 4f;
+            };
+            _lan.Disconnected += reason =>
+            {
+                LanSession.LastDisconnectReason = reason;
+                BackToTitle();
+            };
+            _lan.Notice += message => _hud.ShowHint(message, 3.5f);
+            _playerTags = new PlayerTags(_canvas.transform);
+#endif
         }
 
         private void BuildTitleLettering(WorldLayout layout)
@@ -300,10 +361,10 @@ namespace TheShift
             {
                 return;
             }
-            StartCoroutine(BeginRoutine());
+            StartCoroutine(BeginRoutine(false));
         }
 
-        private IEnumerator BeginRoutine()
+        private IEnumerator BeginRoutine(bool guest)
         {
             _transitioning = true;
             LockCursor(true);
@@ -325,9 +386,13 @@ namespace TheShift
             _player.LookEnabled = true;
             _interaction.InteractionEnabled = true;
             _hands.gameObject.SetActive(true);
-            _cycle.TimeOfDay = 0f;
+            _cycle.TimeOfDay = guest ? _lan.WelcomeTimeOfDay : 0f;
             _cycle.Running = true;
             _whale.UseGamePath();
+            if (guest)
+            {
+                _whale.PathDistance = _lan.WelcomeWhaleDistance;
+            }
             PlayTime = 0f;
             State = GameState.Playing;
             _hud.Visible = true;
@@ -343,13 +408,18 @@ namespace TheShift
             }
             _stateBeforePause = State;
             _timeScaleBeforePause = Time.timeScale;
-            Time.timeScale = 0f;
+            // A LAN world keeps going for everyone else while one player has the menu open.
+            if (!IsOnline)
+            {
+                Time.timeScale = 0f;
+                _cycle.Running = false;
+            }
             State = GameState.Paused;
             _player.MovementEnabled = false;
             _player.LookEnabled = false;
             _interaction.InteractionEnabled = false;
-            _cycle.Running = false;
             LockCursor(false);
+            RefreshLanButton();
             _pause.Show();
             AudioManager.Instance?.Play(SoundId.UiOpen, 0.4f);
         }
@@ -369,12 +439,168 @@ namespace TheShift
             _player.MovementEnabled = true;
             _player.LookEnabled = true;
             _interaction.InteractionEnabled = true;
-            _cycle.Running = State == GameState.Playing;
+            _cycle.Running = State == GameState.Playing || IsOnline;
             LockCursor(true);
+        }
+
+        // ---------------------------------------------------------------- LAN
+
+        public bool IsOnline => _lan != null && _lan.Online;
+
+        private float _lanStatusClearAt = float.MaxValue;
+        private float _nextLanScan;
+
+        private void RefreshLanButton()
+        {
+            if (_lan == null)
+            {
+                _pause.SetLanState(false, "", false);
+                return;
+            }
+            switch (_lan.Mode)
+            {
+                case LanMode.Host:
+                    _pause.SetLanState(true, $"Open to LAN  ·  {_lan.PlayerCount} of {GameConfig.LanMaxPlayers}", false);
+                    break;
+                case LanMode.Offline:
+                    _pause.SetLanState(true, "Open to LAN", true);
+                    break;
+                default:
+                    _pause.SetLanState(false, "", false);
+                    break;
+            }
+        }
+
+        private void OpenToLan()
+        {
+            if (_lan == null || _lan.Mode != LanMode.Offline)
+            {
+                return;
+            }
+            bool opened = _lan.Host(out string error);
+            Resume();
+            _hud.ShowHint(opened
+                ? $"Open to LAN at {_lan.HostAddress}:{_lan.HostPort}. Up to {GameConfig.LanMaxPlayers - 1} friends on your network can join"
+                : $"Could not open to LAN: {error}", 8f);
+        }
+
+        private void OpenLanBrowser()
+        {
+            if (State != GameState.Title || _transitioning || !_world.Ready || _lan == null)
+            {
+                return;
+            }
+            _lanListener?.Dispose();
+            _lanListener = new LanDiscovery.Listener();
+            _lanBrowser.SetStatus(_lanListener.Error != null ? $"Cannot search the network: {_lanListener.Error}" : null);
+            _lanBrowser.SetHosts(new List<LanHostInfo>());
+            _title.Hide();
+            _lanBrowser.Show();
+        }
+
+        private void CloseLanBrowser()
+        {
+            _lan?.CancelJoin();
+            _lanListener?.Dispose();
+            _lanListener = null;
+            _lanBrowser.Hide();
+            _title.Show();
+        }
+
+        private const string LastAddressKey = "lan.lastAddress";
+
+        private void OpenDirectConnect()
+        {
+            if (!_lanBrowser.Shown || _lan == null || _lan.Mode != LanMode.Offline)
+            {
+                return;
+            }
+            try
+            {
+                _directConnect.Address = PlayerPrefs.GetString(LastAddressKey, "");
+            }
+            catch (System.Exception)
+            {
+                _directConnect.Address = "";
+            }
+            _directConnect.SetStatus("", false);
+            _lanBrowser.Hide();
+            _directConnect.Show();
+        }
+
+        private void CloseDirectConnect()
+        {
+            _lan?.CancelJoin();
+            _directConnect.Hide();
+            _lanBrowser.Show();
+        }
+
+        private void JoinByAddress(string text)
+        {
+            if (_lan == null || _lan.Mode != LanMode.Offline)
+            {
+                return;
+            }
+            if (!LanSession.TryParseAddress(text, out string host, out int port))
+            {
+                _directConnect.SetStatus($"Type an address like 192.168.1.20 or 192.168.1.20:{GameConfig.LanGamePort}", false);
+                return;
+            }
+            PlayerPrefs.SetString(LastAddressKey, text.Trim());
+            PlayerPrefs.Save();
+            _directConnect.SetStatus($"Joining {host}:{port}", true);
+            _lan.Join(host, port);
+        }
+
+        private void JoinLanGame(LanHostInfo host)
+        {
+            if (_lan == null || _lan.Mode != LanMode.Offline || host.Full)
+            {
+                return;
+            }
+            _lanBrowser.SetStatus($"Joining {host.WorldName}");
+            _lanStatusClearAt = float.MaxValue;
+            _lan.Join(host.EndPoint);
+        }
+
+        private void OnLanJoined()
+        {
+            _lanListener?.Dispose();
+            _lanListener = null;
+            _lanBrowser.Hide();
+            _lanBrowser.SetStatus(null);
+            _directConnect.Hide();
+            if (State == GameState.Title && !_transitioning)
+            {
+                StartCoroutine(BeginRoutine(true));
+            }
+        }
+
+        private void UpdateLanBrowser()
+        {
+            if (!_lanBrowser.Shown || _lanListener == null)
+            {
+                return;
+            }
+            if (Time.unscaledTime > _lanStatusClearAt)
+            {
+                _lanStatusClearAt = float.MaxValue;
+                _lanBrowser.SetStatus(null);
+            }
+            if (Time.unscaledTime >= _nextLanScan)
+            {
+                _nextLanScan = Time.unscaledTime + 0.5f;
+                _lanBrowser.SetHosts(_lanListener.Snapshot());
+            }
         }
 
         private void BackToTitle()
         {
+            if (_reloading)
+            {
+                return;
+            }
+            _reloading = true;
             LockCursor(false);
             if (State == GameState.Paused)
             {
@@ -450,6 +676,14 @@ namespace TheShift
             _title?.Tick(dt);
             _pause?.Tick(dt);
             _ending?.Tick(dt);
+            _lanBrowser?.Tick(dt);
+            _directConnect?.Tick(dt);
+            UpdateLanBrowser();
+            if (_playerTags != null)
+            {
+                _playerTags.Visible = _hud.Visible && (State == GameState.Playing || State == GameState.Exploring);
+                _playerTags.Tick(_lan, _camera, dt);
+            }
 
             switch (State)
             {
@@ -734,5 +968,19 @@ namespace TheShift
         }
 
         public Camera MainCamera => _camera;
+
+        public void DebugOpenLan()
+        {
+            OpenToLan();
+        }
+
+        /// <summary>Playtest hook: joins by typed address, as the Direct connect screen does.</summary>
+        public void DebugJoinByAddress(string text)
+        {
+            OpenLanBrowser();
+            OpenDirectConnect();
+            _directConnect.Address = text;
+            JoinByAddress(text);
+        }
     }
 }

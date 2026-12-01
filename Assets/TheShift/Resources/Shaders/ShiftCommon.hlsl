@@ -20,6 +20,11 @@ float4 _ShiftCloudLit;
 float4 _ShiftCloudShade;
 float4 _ShiftFallTint;    // rgb: whiteout colour, a: amount
 
+// Hand-held torches (the local player and LAN guests), written every frame by TorchLights.
+#define SHIFT_MAX_TORCHES 5
+float4 _ShiftTorches[SHIFT_MAX_TORCHES]; // xyz: position, w: strength (0 = off)
+float4 _ShiftTorchColor;                 // rgb: colour, w: range in metres
+
 float ShiftHash13(float3 p)
 {
     p = frac(p * 0.1031);
@@ -100,6 +105,25 @@ float3 ShiftApplyFog(float3 color, float3 worldPos)
     float f = ShiftFogAmount(worldPos, fogColor);
     color = lerp(color, fogColor, f);
     return lerp(color, _ShiftFallTint.rgb, _ShiftFallTint.a);
+}
+
+// Warm light from every lit torch nearby. No shadows: the range is short enough that leaks stay small.
+float3 ShiftTorchLight(float3 positionWS, float3 normalWS)
+{
+    float range = max(_ShiftTorchColor.w, 0.01);
+    float sum = 0.0;
+    [unroll]
+    for (int i = 0; i < SHIFT_MAX_TORCHES; i++)
+    {
+        float4 torch = _ShiftTorches[i];
+        float3 toLight = torch.xyz - positionWS;
+        float dist = length(toLight);
+        float falloff = saturate(1.0 - dist / range);
+        falloff *= falloff;
+        float wrap = saturate(dot(normalWS, toLight / max(dist, 1e-3)) * 0.65 + 0.35);
+        sum += falloff * wrap * torch.w;
+    }
+    return sum * _ShiftTorchColor.rgb;
 }
 
 // Ambient light from the sky above and the cloud sea below.

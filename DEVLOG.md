@@ -4,7 +4,38 @@ A first-person voxel climbing game about a world of floating sky islands at suns
 1 December 2026, with Unity 6 (6000.6.2f1, URP) and Blender 5.2. Every texture, sound, model, font and interface
 element is made in code or in a Blender script; the game has no imported art or audio.
 
-Version 1.0.0 ships for the web (WebGL) and Windows.
+Version 1.0.0 shipped for the web (WebGL) and Windows. Version 1.1.0 (2 December 2026) adds LAN multiplayer, a
+torch and a calmer sound mix.
+
+## Version 1.1.0
+
+**New**
+
+- **LAN multiplayer (Windows).** Up to five players on one local network climb the same world, like Minecraft's
+  "Open to LAN". The host opens the world from the pause menu; others pick it from **Join a LAN game** on the title
+  screen, or type its address in **Direct connect** (`192.168.1.20:47820`, port optional). Block edits, the time of
+  day and the sky whale stay in step, late arrivals receive every edit made so far, and other climbers appear as
+  blocky figures in their own colour with name tags and lit torches. TCP port 47820 (next free up to 47829), UDP
+  47821 for discovery; no extra packages, only .NET sockets.
+- **Torch.** F lights a torch in the left hand: warm, flickering light about 13 m around the player. The voxel,
+  model and water shaders gained a small torch-light array, so every player's torch lights the world.
+- **Run with Ctrl** on Windows (double-tap W still works; the web build keeps double-tap only, since Ctrl+W closes
+  the browser tab).
+
+**Sound**
+
+- Quieter overall, with separate levels for effects, ambience and music.
+- A calm, slowly breathing drone under the world, and new wind: noise through a steep low-pass whose tone rises with
+  slow, uneven gusts. Nothing above 2 kHz, so it no longer sounds like static.
+- The whale sings a new song with a voice-like timbre and rising cries in the range small speakers can play, and it
+  carries across the whole sky instead of fading out at 520 m.
+- Sounds no longer drop out: 64 voices instead of 32, the ambience, music and whale outrank effects, silent loops
+  release their voice, and effects take a free or nearly finished slot instead of cutting off the next one in turn.
+
+**Tools**
+
+- `-lantest host` and `-lantest join` / `-lantest direct` run an automated two-player LAN check on Windows.
+- **The Shift > Export sounds** writes every synthesised sound to WAV.
 
 ## Timeline
 

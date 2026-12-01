@@ -15,6 +15,10 @@ namespace TheShift.UI
             (new[] { "1", "-", "9" }, "Choose a block"),
             (new[] { "Shift" }, "Sneak at edges"),
             (new[] { "W", "W" }, "Double tap to run"),
+#if !UNITY_WEBGL || UNITY_EDITOR
+            (new[] { "Ctrl" }, "Hold to run"),
+#endif
+            (new[] { "F" }, "Torch on or off"),
             (new[] { "Esc" }, "Pause")
         };
 

@@ -98,6 +98,129 @@ namespace TheShift.Testing
             }
         }
 
+        /// <summary>
+        /// Two-player LAN check on Windows: start one copy with "-lantest host" and another with "-lantest join".
+        /// The host opens its world; the guest finds it on the network and joins; each mines a block and checks the
+        /// other's edit arrives; then the host leaves and the guest must notice. "-lantest direct" joins by typed
+        /// address (Direct connect) instead of from the list. Results go to the player log.
+        /// </summary>
+        private IEnumerator LanTest(GameDirector director, string role)
+        {
+            var lan = director.Lan;
+            if (lan == null)
+            {
+                Debug.LogError("[LAN test] no LAN session in this build");
+                yield break;
+            }
+            director.AllowPointerPause = false;
+            Vector3Int spawn = Vector3Int.FloorToInt(director.World.Layout.Spawn);
+            Vector3Int hostCell = spawn + new Vector3Int(2, -1, 0);
+            Vector3Int guestCell = spawn + new Vector3Int(-2, -1, 0);
+            Debug.Log($"[LAN test] role={role} host cell {hostCell}={director.World.GetBlock(hostCell)} guest cell {guestCell}={director.World.GetBlock(guestCell)}");
+
+            if (role == "host")
+            {
+                director.BeginClimb();
+                while (director.State != GameState.Playing)
+                {
+                    yield return null;
+                }
+                director.DebugOpenLan();
+                Debug.Log($"[LAN test] host mode={lan.Mode}");
+                float t = 0f;
+                while (lan.PlayerCount < 2 && t < 60f)
+                {
+                    t += Time.unscaledDeltaTime;
+                    yield return null;
+                }
+                Debug.Log($"[LAN test] host sees {lan.PlayerCount} players after {t:F1}s");
+                yield return new WaitForSecondsRealtime(4f);
+                lan.DebugLocalEdit(hostCell, BlockType.Air);
+                Debug.Log($"[LAN test] host mined {hostCell}");
+                t = 0f;
+                while (director.World.GetBlock(guestCell) != BlockType.Air && t < 15f)
+                {
+                    t += Time.unscaledDeltaTime;
+                    yield return null;
+                }
+                Debug.Log($"[LAN test] host received guest edit: {director.World.GetBlock(guestCell) == BlockType.Air}");
+                foreach (var remote in lan.Remotes)
+                {
+                    Debug.Log($"[LAN test] host sees '{remote.DisplayName}' at {remote.transform.position} hasState={remote.HasState} torch={remote.TorchOn}");
+                }
+                yield return new WaitForSecondsRealtime(3f);
+                Debug.Log("[LAN test] host leaving");
+                yield break;
+            }
+
+            bool disconnected = false;
+            lan.Disconnected += reason =>
+            {
+                disconnected = true;
+                Debug.Log($"[LAN test] guest disconnected: {reason}");
+            };
+            lan.JoinFailed += reason => Debug.LogError($"[LAN test] join failed: {reason}");
+            if (role == "direct")
+            {
+                // Direct connect: first a typo that must be refused, then the real address typed by hand.
+                bool parsed = TheShift.Network.LanSession.TryParseAddress("192.168.1.20:notaport", out _, out _);
+                Debug.Log($"[LAN test] bad address refused: {!parsed}");
+                yield return new WaitForSecondsRealtime(3f);
+                string address = "127.0.0.1:" + GameConfig.LanGamePort;
+                Debug.Log($"[LAN test] direct connect to {address}");
+                director.DebugJoinByAddress(address);
+            }
+            else
+            {
+                var listener = new TheShift.Network.LanDiscovery.Listener();
+                float wait = 0f;
+                System.Collections.Generic.List<TheShift.Network.LanHostInfo> hosts;
+                do
+                {
+                    yield return new WaitForSecondsRealtime(0.5f);
+                    wait += 0.5f;
+                    hosts = listener.Snapshot();
+                }
+                while (hosts.Count == 0 && wait < 60f);
+                listener.Dispose();
+                if (hosts.Count == 0)
+                {
+                    Debug.LogError("[LAN test] guest found no world");
+                    yield break;
+                }
+                Debug.Log($"[LAN test] guest found '{hosts[0].WorldName}' at {hosts[0].EndPoint} ({hosts[0].Players} of {hosts[0].MaxPlayers}) after {wait:F1}s");
+                lan.Join(hosts[0].EndPoint);
+            }
+            float joinWait = 0f;
+            while (director.State != GameState.Playing && joinWait < 20f)
+            {
+                joinWait += Time.unscaledDeltaTime;
+                yield return null;
+            }
+            Debug.Log($"[LAN test] guest state={director.State} mode={lan.Mode} players={lan.PlayerCount} time={director.Cycle.TimeOfDay:F3}");
+            director.Torch.SetOn(true);
+            float t2 = 0f;
+            while (director.World.GetBlock(hostCell) != BlockType.Air && t2 < 20f)
+            {
+                t2 += Time.unscaledDeltaTime;
+                yield return null;
+            }
+            Debug.Log($"[LAN test] guest received host edit: {director.World.GetBlock(hostCell) == BlockType.Air}");
+            lan.DebugLocalEdit(guestCell, BlockType.Air);
+            Debug.Log($"[LAN test] guest mined {guestCell}");
+            foreach (var remote in lan.Remotes)
+            {
+                Debug.Log($"[LAN test] guest sees '{remote.DisplayName}' at {remote.transform.position} hasState={remote.HasState}");
+            }
+            float t3 = 0f;
+            while (!disconnected && t3 < 30f)
+            {
+                t3 += Time.unscaledDeltaTime;
+                yield return null;
+            }
+            Debug.Log($"[LAN test] guest done, noticed host leaving: {disconnected}");
+        }
+
         public static void Event(string text)
         {
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -111,7 +234,8 @@ namespace TheShift.Testing
             bool autoplay = Array.IndexOf(args, "-autoplay") >= 0;
             int shotIndex = Array.IndexOf(args, "-screenshots");
             int scaleIndex = Array.IndexOf(args, "-timescale");
-            if (!autoplay && shotIndex < 0 && Array.IndexOf(args, "-presskit") < 0 && Array.IndexOf(args, "-coverkit") < 0)
+            int lanIndex = Array.IndexOf(args, "-lantest");
+            if (!autoplay && shotIndex < 0 && lanIndex < 0 && Array.IndexOf(args, "-presskit") < 0 && Array.IndexOf(args, "-coverkit") < 0)
             {
                 yield break;
             }
@@ -122,6 +246,12 @@ namespace TheShift.Testing
                 yield return null;
             }
             yield return new WaitForSeconds(2f);
+            if (lanIndex >= 0 && lanIndex + 1 < args.Length)
+            {
+                yield return LanTest(director, args[lanIndex + 1]);
+                Application.Quit();
+                yield break;
+            }
             int coverIndex = Array.IndexOf(args, "-coverkit");
             if (coverIndex >= 0 && coverIndex + 1 < args.Length)
             {
