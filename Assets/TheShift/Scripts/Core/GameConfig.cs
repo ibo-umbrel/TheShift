@@ -69,7 +69,7 @@ namespace TheShift
         public const float TorchIntensity = 1.35f;
         public static readonly Color TorchColor = new Color(1f, 0.62f, 0.3f);
 
-        // LAN multiplayer (Windows build). Discovery broadcasts on its own UDP port; games run over TCP.
+        // LAN multiplayer (desktop builds). Discovery broadcasts on its own UDP port; games run over TCP.
         public const int LanGamePort = 47820;
         public const int LanDiscoveryPort = 47821;
         public const int LanMaxPlayers = 5;

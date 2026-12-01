@@ -8,11 +8,11 @@
 
 | | |
 | --- | --- |
-| Version | 1.1.1 |
-| Platforms | Web browser (WebGL 2), Windows 10/11 (64-bit) |
+| Version | 1.1.2 |
+| Platforms | Web browser (WebGL 2), Windows 10/11 (64-bit), Linux (64-bit) |
 | Genre | Exploration, building, climbing |
 | Play time | About 5 to 10 minutes for a first climb |
-| Players | Single player, or up to 5 together over LAN (Windows) |
+| Players | Single player, or up to 5 together over LAN (Windows and Linux) |
 | Input | Mouse and keyboard |
 | Engine | Unity 6, every texture, sound and model made in code and Blender |
 | Downloads | [GitHub releases](https://github.com/ibo-umbrel/TheShift/releases) |
@@ -50,8 +50,8 @@ On the way:
 
 | Setting | Value |
 | --- | --- |
-| Kind of project | HTML (upload `The-Shift-1.1.1-Web.zip`, tick "This file will be played in the browser") |
-| Also upload | `The-Shift-1.1.1-Windows.zip`, platform Windows |
+| Kind of project | HTML (upload `The-Shift-1.1.2-Web.zip`, tick "This file will be played in the browser") |
+| Also upload | `The-Shift-1.1.2-Windows.zip`, platform Windows; `The-Shift-1.1.2-Linux.zip`, platform Linux |
 | Embed size | 1280 x 720, fullscreen button on, mobile friendly off |
 | Classification | Games |
 | Genre | Adventure |
@@ -64,18 +64,25 @@ On the way:
 
 **Windows**
 
-1. Download `The-Shift-1.1.1-Windows.zip` from the release page.
+1. Download `The-Shift-1.1.2-Windows.zip` from the release page.
 2. Extract the whole folder anywhere.
 3. Run `TheShift.exe`. No installer and no internet connection are needed.
 
 Windows SmartScreen may warn about an unrecognised app because the build is not code-signed. Choose
 **More info**, then **Run anyway**.
 
+**Linux**
+
+1. Download `The-Shift-1.1.2-Linux.zip` from the release page.
+2. Extract the whole folder anywhere.
+3. Run `./TheShift.x86_64`. If your archive tool dropped the execute permission, run `chmod +x TheShift.x86_64`
+   first.
+
 **Web browser**
 
 Play it on the itch.io page, or run it yourself offline:
 
-1. Download and extract `The-Shift-1.1.1-Web.zip`.
+1. Download and extract `The-Shift-1.1.2-Web.zip`.
 2. Serve the extracted folder over HTTP, for example with Python:
 
    ```powershell
@@ -88,9 +95,9 @@ Opening `index.html` directly from disk does not work: browsers refuse to load W
 
 **Requirements**
 
-- A GPU with DirectX 11 or WebGL 2 support. Integrated graphics are fine: it holds about 120 fps at 1920 x 1080 on
-  an Intel Arc 140V laptop GPU.
-- About 100 MB of disk space for the Windows version.
+- A GPU with DirectX 11 (Windows), Vulkan or OpenGL (Linux), or WebGL 2 support. Integrated graphics are fine: it
+  holds about 120 fps at 1920 x 1080 on an Intel Arc 140V laptop GPU.
+- About 100 MB of disk space for the Windows or Linux version.
 
 ## Controls
 
@@ -98,7 +105,7 @@ Opening `index.html` directly from disk does not work: browsers refuse to load W
 | --- | --- |
 | Look around | Mouse |
 | Walk | W A S D |
-| Run | Hold Ctrl (Windows), or double-tap W |
+| Run | Hold Ctrl (Windows and Linux), or double-tap W |
 | Jump | Space |
 | Mine a block | Hold left mouse button |
 | Place a block | Right mouse button |
@@ -112,7 +119,7 @@ beneath you.
 
 In the web version Ctrl does not run, because Ctrl+W closes the browser tab; double-tap W instead.
 
-## LAN multiplayer (Windows)
+## LAN multiplayer (Windows and Linux)
 
 Up to five players on the same local network can climb one world together, much like Minecraft's "Open to LAN".
 
@@ -129,7 +136,8 @@ no longer pauses the world while it is open to LAN. If the host leaves, the othe
 
 The game uses TCP port 47820 (or the next free port up to 47829, so a second world can be opened on the same
 computer) and UDP port 47821 for discovery. Windows Firewall asks the host to allow The Shift the
-first time a world is opened; allow it on private networks.
+first time a world is opened; allow it on private networks. On Linux, open these ports in your firewall (for
+example `ufw`) if it blocks them.
 
 ## Screenshots
 
@@ -146,4 +154,4 @@ whale passing; the icon is a tuft from the hanging garden.
 
 ## Release notes
 
-See [DEVLOG.md](DEVLOG.md) for what changed in versions 1.1.0 and 1.1.1 and the full development log of version 1.0.0.
+See [DEVLOG.md](DEVLOG.md) for what changed in versions 1.1.0 to 1.1.2 and the full development log of version 1.0.0.

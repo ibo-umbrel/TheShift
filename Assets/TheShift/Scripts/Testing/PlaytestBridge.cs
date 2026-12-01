@@ -10,7 +10,7 @@ namespace TheShift.Testing
 {
     /// <summary>
     /// Lets automated tests talk to the game. In the browser, JavaScript sends commands with
-    /// SendMessage("PlaytestBridge", "Command", "...") and reads window.__shiftStatus. On Windows the same
+    /// SendMessage("PlaytestBridge", "Command", "...") and reads window.__shiftStatus. On desktop the same
     /// commands come from the command line (-autoplay, -screenshots folder).
     /// </summary>
     public sealed class PlaytestBridge : MonoBehaviour
@@ -99,7 +99,7 @@ namespace TheShift.Testing
         }
 
         /// <summary>
-        /// Two-player LAN check on Windows: start one copy with "-lantest host" and another with "-lantest join".
+        /// Two-player LAN check on desktop: start one copy with "-lantest host" and another with "-lantest join".
         /// The host opens its world; the guest finds it on the network and joins; each mines a block and checks the
         /// other's edit arrives; then the host leaves and the guest must notice. "-lantest direct" joins by typed
         /// address (Direct connect) instead of from the list. Results go to the player log.

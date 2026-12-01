@@ -5,7 +5,14 @@ A first-person voxel climbing game about a world of floating sky islands at suns
 element is made in code or in a Blender script; the game has no imported art or audio.
 
 Version 1.0.0 shipped for the web (WebGL) and Windows. Version 1.1.0 (2 December 2026) adds LAN multiplayer, a
-torch and a calmer sound mix; 1.1.1 is the first release of those changes with downloads.
+torch and a calmer sound mix; 1.1.1 is the first release of those changes with downloads. Version 1.1.2 adds a
+Linux version.
+
+## Version 1.1.2
+
+- **Linux version.** Releases now include a 64-bit Linux build, with the same game and LAN multiplayer as Windows,
+  so Windows and Linux players can join each other's worlds.
+- Release downloads no longer include Unity's Burst debug folder, which is not meant to be shipped.
 
 ## Version 1.1.1
 

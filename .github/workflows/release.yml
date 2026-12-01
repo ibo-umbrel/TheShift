@@ -1,6 +1,6 @@
 name: Build and release
 
-# Pushing a version tag (v1.0.0) builds the Windows and web versions with Unity and publishes them, with the
+# Pushing a version tag (v1.0.0) builds the Windows, Linux and web versions with Unity and publishes them, with the
 # devlog, as a GitHub release. Unity builds need a licence, so they run only when these repository secrets are
 # set: UNITY_LICENSE (contents of the .ulf file), UNITY_EMAIL and UNITY_PASSWORD. The checks job always runs.
 
@@ -49,6 +49,10 @@ jobs:
             target: StandaloneWindows64
             method: TheShift.EditorTools.BuildScript.BuildWindows
             folder: Builds/Windows
+          - name: Linux
+            target: StandaloneLinux64
+            method: TheShift.EditorTools.BuildScript.BuildLinux
+            folder: Builds/Linux
           - name: Web
             target: WebGL
             method: TheShift.EditorTools.BuildScript.BuildWeb
@@ -84,7 +88,7 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           [ "$GITHUB_REF_TYPE" = "tag" ] || version="dev"
           sudo chown -R "$USER" "${{ matrix.folder }}"
-          rm -rf "${{ matrix.folder }}"/*_BurstDebugInformation_DoNotShip
+          rm -rf "${{ matrix.folder }}"/*_BurstDebugInformation_DoNotShip "${{ matrix.folder }}"/*_ButDontShipItWithYourGame
           (cd "${{ matrix.folder }}" && zip -qr "$GITHUB_WORKSPACE/The-Shift-$version-${{ matrix.name }}.zip" .)
       - uses: actions/upload-artifact@v4
         with:

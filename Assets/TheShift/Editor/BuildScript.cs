@@ -5,11 +5,12 @@ using UnityEngine;
 
 namespace TheShift.EditorTools
 {
-    /// <summary>Batch-mode builds: -executeMethod TheShift.EditorTools.BuildScript.BuildWeb / BuildWindows / BuildAll.</summary>
+    /// <summary>Batch-mode builds: -executeMethod TheShift.EditorTools.BuildScript.BuildWeb / BuildWindows / BuildLinux / BuildAll.</summary>
     public static class BuildScript
     {
         public const string WebFolder = "Builds/Web";
         public const string WindowsExe = "Builds/Windows/TheShift.exe";
+        public const string LinuxExe = "Builds/Linux/TheShift.x86_64";
 
         [MenuItem("The Shift/Build web")]
         public static void BuildWeb()
@@ -23,9 +24,16 @@ namespace TheShift.EditorTools
             Build(BuildTarget.StandaloneWindows64, WindowsExe);
         }
 
+        [MenuItem("The Shift/Build Linux")]
+        public static void BuildLinux()
+        {
+            Build(BuildTarget.StandaloneLinux64, LinuxExe);
+        }
+
         public static void BuildAll()
         {
             BuildWindows();
+            BuildLinux();
             BuildWeb();
         }
 
