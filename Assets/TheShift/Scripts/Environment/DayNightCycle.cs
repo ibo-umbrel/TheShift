@@ -1,0 +1,185 @@
+using UnityEngine;
+
+namespace TheShift.Environment
+{
+    /// <summary>
+    /// Drives the sun, moon, sky gradient, fog and ambient light from golden sunset into a starry night.
+    /// Everything is pushed to shader globals so sky, fog, water and blocks agree on the light.
+    /// </summary>
+    public sealed class DayNightCycle : MonoBehaviour
+    {
+        private struct SkyKey
+        {
+            public float T;
+            public Color Zenith;
+            public Color Horizon;
+            public Color Low;
+            public Color Sun;
+            public Color AmbientSky;
+            public Color AmbientGround;
+            public Color CloudLit;
+            public Color CloudShade;
+            public float FogDensity;
+        }
+
+        public float TimeOfDay { get; set; }
+        public bool Running { get; set; }
+        public float NightAmount { get; private set; }
+        public Vector3 SunDirection { get; private set; }
+        public Light MainLight => _light;
+
+        private Light _light;
+        private Material _skyMaterial;
+        private float _sunAzimuth;
+        private SkyKey[] _keys;
+
+        public void Initialise(float sunAzimuthDegrees)
+        {
+            _sunAzimuth = sunAzimuthDegrees;
+            var lightGo = new GameObject("Sun and moon");
+            lightGo.transform.SetParent(transform, false);
+            _light = lightGo.AddComponent<Light>();
+            _light.type = LightType.Directional;
+            _light.shadows = LightShadows.Soft;
+            _light.shadowStrength = 0.88f;
+            _light.shadowBias = 0.06f;
+            _light.shadowNormalBias = 0.5f;
+            RenderSettings.sun = _light;
+
+            _skyMaterial = new Material(Resources.Load<Shader>("Shaders/ShiftSky")) { name = "Sky" };
+            RenderSettings.skybox = _skyMaterial;
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.3f, 0.3f, 0.35f);
+            RenderSettings.fog = false;
+
+            _keys = new[]
+            {
+                Key(0.00f, "#3E5C9C", "#FFA463", "#F0A68C", "#FFB86E", 2.0f, "#9496B8", "#B08272", "#FFC08C", "#7E6CA6", 0.0013f),
+                Key(0.25f, "#33478A", "#FF8A4E", "#E88F7A", "#FF9750", 1.7f, "#8880AA", "#A07068", "#FFA47A", "#6E5E98", 0.0015f),
+                Key(0.45f, "#232961", "#EB6B4D", "#99616B", "#FF7340", 1.0f, "#62558A", "#78525A", "#F28066", "#4E4474", 0.0019f),
+                Key(0.60f, "#0D0F2B", "#5C3852", "#382B45", "#000000", 0.0f, "#2E2E52", "#241F33", "#73526B", "#262442", 0.0022f),
+                Key(0.78f, "#03050E", "#0F1A33", "#101624", "#000000", 0.0f, "#1C2340", "#10131F", "#4A5675", "#151829", 0.0022f),
+                Key(1.00f, "#03050E", "#0F1A33", "#101624", "#000000", 0.0f, "#1C2340", "#10131F", "#4A5675", "#151829", 0.0042f)
+            };
+            Apply();
+        }
+
+        private static SkyKey Key(float t, string zenith, string horizon, string low, string sun, float sunIntensity, string ambSky, string ambGround, string cloudLit, string cloudShade, float fog)
+        {
+            return new SkyKey
+            {
+                T = t,
+                Zenith = Hex(zenith),
+                Horizon = Hex(horizon),
+                Low = Hex(low),
+                Sun = Hex(sun) * sunIntensity,
+                AmbientSky = Hex(ambSky),
+                AmbientGround = Hex(ambGround),
+                CloudLit = Hex(cloudLit),
+                CloudShade = Hex(cloudShade),
+                FogDensity = fog
+            };
+        }
+
+        private static Color Hex(string hex)
+        {
+            ColorUtility.TryParseHtmlString(hex, out Color c);
+            return c;
+        }
+
+        private void Update()
+        {
+            if (Running)
+            {
+                TimeOfDay = Mathf.Min(1f, TimeOfDay + Time.deltaTime / GameConfig.DayLengthSeconds);
+            }
+            Apply();
+        }
+
+        private SkyKey Sample(float t)
+        {
+            for (int i = 0; i < _keys.Length - 1; i++)
+            {
+                if (t <= _keys[i + 1].T)
+                {
+                    float f = Mathf.InverseLerp(_keys[i].T, _keys[i + 1].T, t);
+                    f = f * f * (3f - 2f * f);
+                    var a = _keys[i];
+                    var b = _keys[i + 1];
+                    return new SkyKey
+                    {
+                        T = t,
+                        Zenith = Color.Lerp(a.Zenith, b.Zenith, f),
+                        Horizon = Color.Lerp(a.Horizon, b.Horizon, f),
+                        Low = Color.Lerp(a.Low, b.Low, f),
+                        Sun = Color.Lerp(a.Sun, b.Sun, f),
+                        AmbientSky = Color.Lerp(a.AmbientSky, b.AmbientSky, f),
+                        AmbientGround = Color.Lerp(a.AmbientGround, b.AmbientGround, f),
+                        CloudLit = Color.Lerp(a.CloudLit, b.CloudLit, f),
+                        CloudShade = Color.Lerp(a.CloudShade, b.CloudShade, f),
+                        FogDensity = Mathf.Lerp(a.FogDensity, b.FogDensity, f)
+                    };
+                }
+            }
+            return _keys[_keys.Length - 1];
+        }
+
+        private static Vector3 FromAngles(float azimuthDeg, float elevationDeg)
+        {
+            float a = azimuthDeg * Mathf.Deg2Rad;
+            float e = elevationDeg * Mathf.Deg2Rad;
+            return new Vector3(Mathf.Sin(a) * Mathf.Cos(e), Mathf.Sin(e), Mathf.Cos(a) * Mathf.Cos(e)).normalized;
+        }
+
+        private void Apply()
+        {
+            float t = TimeOfDay;
+            SkyKey k = Sample(t);
+
+            float sunElevation = Mathf.Lerp(12f, -16f, Mathf.Clamp01(t / 0.62f));
+            if (t > 0.62f)
+            {
+                sunElevation = Mathf.Lerp(-16f, -26f, (t - 0.62f) / 0.38f);
+            }
+            Vector3 sunDir = FromAngles(_sunAzimuth, sunElevation);
+            float moonElevation = Mathf.Lerp(-12f, 38f, Mathf.Clamp01((t - 0.35f) / 0.6f));
+            Vector3 moonDir = FromAngles(_sunAzimuth + 155f, moonElevation);
+            SunDirection = sunDir;
+
+            float sunVisible = Mathf.Clamp01((sunElevation + 3f) / 7f);
+            float moonVisible = Mathf.Clamp01((moonElevation + 2f) / 10f) * Mathf.Clamp01((t - 0.45f) / 0.2f);
+            NightAmount = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.5f, 0.78f, t));
+
+            Color moonColor = new Color(0.5f, 0.6f, 0.9f) * 0.55f;
+            float sunStrength = sunVisible * Mathf.Max(k.Sun.r, Mathf.Max(k.Sun.g, k.Sun.b));
+            float moonStrength = moonVisible * 0.55f;
+            if (sunStrength >= moonStrength)
+            {
+                _light.transform.rotation = Quaternion.LookRotation(-sunDir);
+                _light.color = k.Sun * sunVisible;
+                _light.intensity = 1f;
+            }
+            else
+            {
+                _light.transform.rotation = Quaternion.LookRotation(-moonDir);
+                _light.color = moonColor * moonVisible;
+                _light.intensity = 1f;
+            }
+            _light.shadowStrength = Mathf.Lerp(0.88f, 0.6f, NightAmount);
+
+            Shader.SetGlobalColor("_ShiftSkyZenith", k.Zenith);
+            Shader.SetGlobalColor("_ShiftSkyHorizon", k.Horizon);
+            Shader.SetGlobalColor("_ShiftSkyLow", k.Low);
+            Shader.SetGlobalVector("_ShiftSunDir", new Vector4(sunDir.x, sunDir.y, sunDir.z, Mathf.Clamp01((sunElevation + 8f) / 10f)));
+            Shader.SetGlobalColor("_ShiftSunColor", k.Sun.maxColorComponent > 0.01f ? k.Sun : (Color)(new Color(1f, 0.45f, 0.3f) * 0.6f));
+            Shader.SetGlobalVector("_ShiftMoonDir", new Vector4(moonDir.x, moonDir.y, moonDir.z, moonVisible));
+            Shader.SetGlobalColor("_ShiftMoonColor", new Color(0.82f, 0.86f, 1f));
+            Shader.SetGlobalColor("_ShiftAmbientSky", k.AmbientSky);
+            Shader.SetGlobalColor("_ShiftAmbientGround", k.AmbientGround);
+            Shader.SetGlobalColor("_ShiftCloudLit", k.CloudLit);
+            Shader.SetGlobalColor("_ShiftCloudShade", k.CloudShade);
+            Shader.SetGlobalVector("_ShiftFog", new Vector4(k.FogDensity, 55f, GameConfig.CloudSeaHeight + 30f, 0.9f));
+            Shader.SetGlobalVector("_ShiftGlow", new Vector4(0.9f + NightAmount * 1.6f, Time.timeSinceLevelLoad, NightAmount, 1f));
+        }
+    }
+}

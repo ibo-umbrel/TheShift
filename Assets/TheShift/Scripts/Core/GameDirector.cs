@@ -1,0 +1,738 @@
+using System.Collections;
+using System.Collections.Generic;
+using TheShift.Audio;
+using TheShift.Environment;
+using TheShift.Player;
+using TheShift.UI;
+using TheShift.World;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+namespace TheShift
+{
+    public enum GameState
+    {
+        Loading,
+        Title,
+        Playing,
+        Paused,
+        Ending,
+        Exploring
+    }
+
+    /// <summary>
+    /// Builds the whole game in code and runs its flow: title, the climb, pause, and the summit ending.
+    /// </summary>
+    public sealed class GameDirector : MonoBehaviour
+    {
+        public static GameDirector Instance { get; private set; }
+
+        public GameState State { get; private set; } = GameState.Loading;
+        public float PlayTime { get; private set; }
+        public bool SummitReached { get; private set; }
+        public string CurrentIslandName { get; private set; } = "";
+        public GameWorld World => _world;
+        public PlayerController Player => _player;
+        public PlayerInteraction Interaction => _interaction;
+        public FallSequence Fall => _fall;
+        public DayNightCycle Cycle => _cycle;
+        public WhaleController Whale => _whale;
+        public Hud Hud => _hud;
+        public List<Creature> Creatures { get; } = new List<Creature>();
+        public float AverageFps { get; private set; }
+        public float WorstFrameMs { get; private set; }
+        public bool AllowPointerPause { get; set; } = true;
+
+        private Camera _camera;
+        private GameWorld _world;
+        private DayNightCycle _cycle;
+        private PlayerController _player;
+        private PlayerInteraction _interaction;
+        private FirstPersonHands _hands;
+        private FallSequence _fall;
+        private WhaleController _whale;
+        private Beacon _beacon;
+        private TitleLettering _lettering;
+        private Hud _hud;
+        private TitleScreen _title;
+        private PauseMenu _pause;
+        private EndingScreen _ending;
+        private Fader _fader;
+        private Canvas _canvas;
+
+        private readonly HashSet<string> _visited = new HashSet<string>();
+        private readonly HashSet<string> _hintsShown = new HashSet<string>();
+        private float _titleTime;
+        private Vector3 _titleFocus;
+        private float _endingTime;
+        private Vector3 _endingFrom;
+        private bool _transitioning;
+        private float _fpsTimer;
+        private int _fpsFrames;
+        private float _worstThisWindow;
+        private float _lowFpsTime;
+        private UniversalRenderPipelineAsset _urp;
+
+        private static readonly Dictionary<string, (string name, string sub)> IslandNames = new Dictionary<string, (string, string)>
+        {
+            { "Meadow", ("The meadow", "Where the climb begins") },
+            { "Steps", ("Ochre steps", "Layer upon layer of old stone") },
+            { "Falls", ("The falls", "Water that never reaches the ground") },
+            { "Hollow", ("Skyglass hollow", "Light grows in the dark") },
+            { "Garden", ("The hanging garden", "Halfway to the sky") },
+            { "Summit", ("The summit", "The highest island") }
+        };
+
+        private void Awake()
+        {
+            Instance = this;
+        }
+
+        private IEnumerator Start()
+        {
+            Application.targetFrameRate = -1;
+            QualitySettings.vSyncCount = 1;
+            _urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+            ApplyRenderScale(1f);
+
+            BuildCamera();
+            var post = new GameObject("Post").AddComponent<PostFx>();
+            post.Initialise();
+
+            _cycle = new GameObject("Day and night").AddComponent<DayNightCycle>();
+            _world = new GameObject("World").AddComponent<GameWorld>();
+            _world.Initialise();
+            WorldLayout layout = _world.Layout;
+
+            Vector2 toSummit = new Vector2(layout.Beacon.x - layout.Spawn.x, layout.Beacon.z - layout.Spawn.z).normalized;
+            float summitBearing = Mathf.Atan2(toSummit.x, toSummit.y) * Mathf.Rad2Deg;
+            _cycle.Initialise(summitBearing + 28f);
+            _cycle.TimeOfDay = GameConfig.TitleTimeOfDay;
+
+            SoundBank.Build();
+            var audio = new GameObject("Audio").AddComponent<AudioManager>();
+            audio.Initialise(_camera.transform);
+
+            BuildUi();
+            _title.Show();
+            _title.SetLoading(0f, false);
+            State = GameState.Title;
+            PlaceTitleCamera(0f);
+            _fader.Snap(1f);
+            _fader.To(0f, 0.8f, new Color(0.1f, 0.06f, 0.08f));
+
+            yield return null;
+            var envRoot = new GameObject("Environment").transform;
+            var clouds = new GameObject("Cloud sea").AddComponent<CloudSea>();
+            clouds.transform.SetParent(envRoot, false);
+            clouds.Initialise(_camera.transform);
+
+            yield return StartCoroutine(_world.BuildAll(0.03f));
+            _title.SetLoading(0.85f, false);
+
+            var scenery = new GameObject("Distant islands").AddComponent<DistantScenery>();
+            scenery.transform.SetParent(envRoot, false);
+            yield return StartCoroutine(scenery.Build(_world, 0.03f));
+
+            var falls = new GameObject("Waterfalls").AddComponent<Waterfalls>();
+            falls.transform.SetParent(envRoot, false);
+            falls.Build(layout.Waterfalls, falls.transform);
+
+            _beacon = new GameObject("Beacon").AddComponent<Beacon>();
+            _beacon.transform.SetParent(envRoot, false);
+            _beacon.Initialise(layout.Beacon);
+
+            _whale = new GameObject("Sky whale").AddComponent<WhaleController>();
+            _whale.Initialise();
+
+            BuildPlayer(layout);
+            SpawnCreatures(layout);
+
+            var ambient = new GameObject("Ambient motes").AddComponent<AmbientParticles>();
+            ambient.Initialise(_camera.transform, _cycle);
+
+            _lettering = new GameObject("Title lettering").AddComponent<TitleLettering>();
+            BuildTitleLettering(layout);
+
+            _title.SetLoading(1f, true);
+            Debug.Log($"[TheShift] World ready: {_world.CountMeshVertices()} vertices, {_world.Volume.Emitters.Count} glowing blocks");
+        }
+
+        // ---------------------------------------------------------------- construction
+
+        private void BuildCamera()
+        {
+            var go = new GameObject("Main camera");
+            go.tag = "MainCamera";
+            _camera = go.AddComponent<Camera>();
+            _camera.clearFlags = CameraClearFlags.Skybox;
+            _camera.fieldOfView = GameConfig.FieldOfView;
+            _camera.nearClipPlane = 0.05f;
+            _camera.farClipPlane = 1400f;
+            go.AddComponent<AudioListener>();
+            var data = go.AddComponent<UniversalAdditionalCameraData>();
+            data.renderPostProcessing = true;
+            data.antialiasing = AntialiasingMode.FastApproximateAntialiasing;
+            data.renderShadows = true;
+        }
+
+        private void BuildUi()
+        {
+            var canvasGo = new GameObject("Interface");
+            _canvas = canvasGo.AddComponent<Canvas>();
+            _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            _canvas.sortingOrder = 10;
+            var scaler = canvasGo.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920, 1080);
+            scaler.matchWidthOrHeight = 0.6f;
+
+            _hud = canvasGo.AddComponent<Hud>();
+            _title = new TitleScreen(_canvas.transform);
+            _title.OnBegin = BeginClimb;
+            _title.OnQuit = Application.Quit;
+            _pause = new PauseMenu(_canvas.transform);
+            _pause.OnResume = Resume;
+            _pause.OnTitle = BackToTitle;
+            _ending = new EndingScreen(_canvas.transform);
+            _ending.OnExplore = KeepExploring;
+            _ending.OnTitle = BackToTitle;
+            _fader = new Fader(_canvas.transform);
+        }
+
+        private void BuildPlayer(WorldLayout layout)
+        {
+            var go = new GameObject("Player");
+            _player = go.AddComponent<PlayerController>();
+            _player.Initialise(_world, _camera);
+            _player.Teleport(layout.Spawn, layout.SpawnYaw, -5f);
+            _player.MovementEnabled = false;
+            _player.LookEnabled = false;
+            // During the title the camera flies freely; it is parented back when the climb begins.
+            _camera.transform.SetParent(null, true);
+
+            _hands = new GameObject("Hands").AddComponent<FirstPersonHands>();
+            _hands.Initialise(_player, _player.CameraRig, _world.OpaqueMaterial);
+            _hands.gameObject.SetActive(false);
+
+            _interaction = go.AddComponent<PlayerInteraction>();
+            _interaction.Initialise(_player, _world, _hands);
+            _interaction.HintRequested += OnHintRequested;
+
+            _fall = go.AddComponent<FallSequence>();
+            _fall.Initialise(_player, _hands, _world);
+            _fall.Respawned += () =>
+            {
+                if (_hintsShown.Add("fall"))
+                {
+                    _hud.ShowHint("The clouds always carry you back.", 4.5f);
+                }
+            };
+
+            float startHeight = layout.Spawn.y;
+            _hud.Build(_canvas.transform, _player, _interaction, layout.Beacon, startHeight);
+            _hud.transform.SetAsFirstSibling();
+        }
+
+        private void SpawnCreatures(WorldLayout layout)
+        {
+            var prefab = Resources.Load<GameObject>("Models/Tuft");
+            var material = new Material(Resources.Load<Shader>("Shaders/ShiftVertexLit")) { name = "Tuft" };
+            int i = 0;
+            foreach (var spawn in layout.CreatureSpawns)
+            {
+                var go = new GameObject("Tuft " + i);
+                var creature = go.AddComponent<Creature>();
+                creature.Initialise(_world, _player, spawn, prefab, material, i);
+                Creatures.Add(creature);
+                i++;
+            }
+        }
+
+        private void BuildTitleLettering(WorldLayout layout)
+        {
+            // Float the lettering out over the void beside the meadow, framed against the sunset.
+            Vector3 spawn = layout.Spawn;
+            Vector2 toSummit = new Vector2(layout.Beacon.x - spawn.x, layout.Beacon.z - spawn.z).normalized;
+            float yaw = Mathf.Atan2(toSummit.x, toSummit.y) * Mathf.Rad2Deg;
+            Quaternion rot = Quaternion.Euler(0, yaw, 0);
+            Vector3 eye = TitleEye(0f);
+            _titleFocus = eye + rot * new Vector3(0f, 3.5f, 30f);
+            _lettering.Build(_world, "The Shift", _titleFocus + Vector3.up * 2f, yaw);
+        }
+
+        private Vector3 TitleEye(float t)
+        {
+            WorldLayout layout = _world.Layout;
+            Vector3 spawn = layout.Spawn;
+            Vector2 toSummit = new Vector2(layout.Beacon.x - spawn.x, layout.Beacon.z - spawn.z).normalized;
+            Vector3 back = new Vector3(-toSummit.x, 0, -toSummit.y);
+            Vector3 side = new Vector3(toSummit.y, 0, -toSummit.x);
+            return spawn + back * 16f + side * (4f + Mathf.Sin(t * 0.05f) * 3f) + Vector3.up * (8f + Mathf.Sin(t * 0.07f) * 1.2f);
+        }
+
+        private void PlaceTitleCamera(float t)
+        {
+            if (_world == null || _world.Layout == null)
+            {
+                return;
+            }
+            Vector3 focus = _titleFocus == Vector3.zero ? TitleEye(t) + Vector3.forward * 30f : _titleFocus;
+            Vector3 eye = TitleEye(t);
+            if (DebugTitlePullBack > 0f)
+            {
+                // Press renders: step back along the view so the lettering fits narrower frames.
+                eye += (eye - focus).normalized * DebugTitlePullBack + Vector3.up * DebugTitlePullBack * 0.15f;
+            }
+            _camera.transform.position = eye;
+            Quaternion look = Quaternion.LookRotation(focus - eye + Vector3.up * -4f);
+            _camera.transform.rotation = look * Quaternion.Euler(Mathf.Sin(t * 0.11f) * 0.6f, Mathf.Sin(t * 0.08f) * 1.2f, 0);
+        }
+
+        // ---------------------------------------------------------------- flow
+
+        public void BeginClimb()
+        {
+            if (State != GameState.Title || _transitioning || !_world.Ready || _player == null)
+            {
+                return;
+            }
+            StartCoroutine(BeginRoutine());
+        }
+
+        private IEnumerator BeginRoutine()
+        {
+            _transitioning = true;
+            LockCursor(true);
+            _title.Hide();
+            AudioManager.Instance?.Play(SoundId.Whoosh, 0.4f, 0.05f, 1.1f);
+            _fader.To(1f, 2.5f, new Color(1f, 0.93f, 0.86f));
+            while (_fader.Alpha < 0.99f)
+            {
+                yield return null;
+            }
+            _lettering.gameObject.SetActive(false);
+            _camera.transform.SetParent(_player.CameraRig, false);
+            _camera.transform.localPosition = Vector3.zero;
+            _camera.transform.localRotation = Quaternion.identity;
+            var layout = _world.Layout;
+            _player.Teleport(layout.Spawn, layout.SpawnYaw, -6f);
+            _player.ClearSafeHistory();
+            _player.MovementEnabled = true;
+            _player.LookEnabled = true;
+            _interaction.InteractionEnabled = true;
+            _hands.gameObject.SetActive(true);
+            _cycle.TimeOfDay = 0f;
+            _cycle.Running = true;
+            _whale.UseGamePath();
+            PlayTime = 0f;
+            State = GameState.Playing;
+            _hud.Visible = true;
+            _fader.To(0f, 1.2f, new Color(1f, 0.93f, 0.86f));
+            _transitioning = false;
+        }
+
+        private void Pause()
+        {
+            if (State != GameState.Playing && State != GameState.Exploring)
+            {
+                return;
+            }
+            _stateBeforePause = State;
+            _timeScaleBeforePause = Time.timeScale;
+            Time.timeScale = 0f;
+            State = GameState.Paused;
+            _player.MovementEnabled = false;
+            _player.LookEnabled = false;
+            _interaction.InteractionEnabled = false;
+            _cycle.Running = false;
+            LockCursor(false);
+            _pause.Show();
+            AudioManager.Instance?.Play(SoundId.UiOpen, 0.4f);
+        }
+
+        private GameState _stateBeforePause = GameState.Playing;
+        private float _timeScaleBeforePause = 1f;
+
+        private void Resume()
+        {
+            if (State != GameState.Paused)
+            {
+                return;
+            }
+            State = _stateBeforePause;
+            Time.timeScale = _timeScaleBeforePause;
+            _pause.Hide();
+            _player.MovementEnabled = true;
+            _player.LookEnabled = true;
+            _interaction.InteractionEnabled = true;
+            _cycle.Running = State == GameState.Playing;
+            LockCursor(true);
+        }
+
+        private void BackToTitle()
+        {
+            LockCursor(false);
+            if (State == GameState.Paused)
+            {
+                Time.timeScale = _timeScaleBeforePause;
+            }
+            StartCoroutine(ReloadRoutine());
+        }
+
+        private IEnumerator ReloadRoutine()
+        {
+            _fader.To(1f, 2f, new Color(0.1f, 0.06f, 0.08f));
+            while (_fader.Alpha < 0.99f)
+            {
+                yield return null;
+            }
+            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        }
+
+        private void ReachSummit()
+        {
+            SummitReached = true;
+            State = GameState.Ending;
+            _endingTime = 0f;
+            _endingFrom = _camera.transform.position;
+            _player.MovementEnabled = false;
+            _player.LookEnabled = false;
+            _interaction.InteractionEnabled = false;
+            _hands.gameObject.SetActive(false);
+            _hud.Visible = false;
+            _beacon.Flare();
+            _camera.transform.SetParent(null, true);
+            AudioManager.Instance?.Play(SoundId.Summit, 0.9f, 0f);
+            AudioManager.Instance?.SetMusicVolume(0.4f);
+            _ending.SetStats(PlayTime, _interaction.Inventory.TotalGathered, _interaction.BlocksPlaced, _fall.FallCount);
+            LockCursor(false);
+            Debug.Log($"[TheShift] Summit reached in {PlayTime:F1}s, mined {_interaction.BlocksMined}, placed {_interaction.BlocksPlaced}, falls {_fall.FallCount}");
+        }
+
+        private void KeepExploring()
+        {
+            _ending.Hide();
+            State = GameState.Exploring;
+            _camera.transform.SetParent(_player.CameraRig, false);
+            _camera.transform.localPosition = Vector3.zero;
+            _camera.transform.localRotation = Quaternion.identity;
+            _player.MovementEnabled = true;
+            _player.LookEnabled = true;
+            _interaction.InteractionEnabled = true;
+            _hands.gameObject.SetActive(true);
+            _hud.Visible = true;
+            _cycle.Running = true;
+            AudioManager.Instance?.SetMusicVolume(1f);
+            if (PostFx.Instance != null)
+            {
+                PostFx.Instance.EndingAmount = 0f;
+            }
+            LockCursor(true);
+        }
+
+        private void LockCursor(bool locked)
+        {
+            Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
+            Cursor.visible = !locked;
+        }
+
+        // ---------------------------------------------------------------- per frame
+
+        private void Update()
+        {
+            float dt = Time.unscaledDeltaTime;
+            TrackPerformance(dt);
+            _fader?.Tick(dt);
+            _title?.Tick(dt);
+            _pause?.Tick(dt);
+            _ending?.Tick(dt);
+
+            switch (State)
+            {
+                case GameState.Title:
+                    _titleTime += dt;
+                    PlaceTitleCamera(_titleTime);
+                    if (_world != null && !_world.Ready)
+                    {
+                        _title.SetLoading(_world.BuildProgress * 0.85f, false);
+                    }
+                    break;
+                case GameState.Playing:
+                case GameState.Exploring:
+                    UpdatePlaying(dt);
+                    break;
+                case GameState.Paused:
+                    if (UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.escapeKey.wasPressedThisFrame && !_pauseOpenedThisFrame)
+                    {
+                        Resume();
+                    }
+                    break;
+                case GameState.Ending:
+                    UpdateEnding(dt);
+                    break;
+            }
+            _pauseOpenedThisFrame = false;
+            if (AudioManager.Instance != null && _cycle != null)
+            {
+                AudioManager.Instance.NightAmount = _cycle.NightAmount;
+            }
+        }
+
+        private bool _pauseOpenedThisFrame;
+        private bool _hadPointerLock;
+
+        private void UpdatePlaying(float dt)
+        {
+            if (State == GameState.Playing)
+            {
+                PlayTime += Time.deltaTime;
+            }
+            var input = _player.Input;
+            if (input.PausePressed)
+            {
+                Pause();
+                _pauseOpenedThisFrame = true;
+                return;
+            }
+#if UNITY_WEBGL && !UNITY_EDITOR
+            // The browser drops pointer lock on Esc; once the lock has been held, losing it pauses the game.
+            if (Cursor.lockState == CursorLockMode.Locked)
+            {
+                _hadPointerLock = true;
+            }
+            else if (_hadPointerLock && AllowPointerPause && !input.Scripted && !_transitioning)
+            {
+                _hadPointerLock = false;
+                Pause();
+                return;
+            }
+#endif
+            if (!input.Scripted && Cursor.lockState != CursorLockMode.Locked && UnityEngine.InputSystem.Mouse.current != null && UnityEngine.InputSystem.Mouse.current.leftButton.wasPressedThisFrame)
+            {
+                LockCursor(true);
+            }
+
+            TrackIslands();
+            UpdateHints();
+
+            if (State == GameState.Playing && !_fall.Active)
+            {
+                Vector3 beacon = _world.Layout.Beacon;
+                Vector3 p = _player.Position;
+                float horizontal = new Vector2(p.x - beacon.x, p.z - beacon.z).magnitude;
+                if (horizontal < GameConfig.SummitReachRadius && p.y > beacon.y - 2.6f && _player.Grounded)
+                {
+                    ReachSummit();
+                }
+            }
+        }
+
+        private void TrackIslands()
+        {
+            if (!_player.Grounded)
+            {
+                return;
+            }
+            IslandSpec island = _world.Layout.IslandAt(_player.Position);
+            if (island == null)
+            {
+                return;
+            }
+            CurrentIslandName = island.Name;
+            if (_visited.Add(island.Name) && IslandNames.TryGetValue(island.Name, out var names))
+            {
+                _hud.ShowBanner(names.name, names.sub);
+                if (island.Name != "Meadow")
+                {
+                    AudioManager.Instance?.Play(SoundId.Bell, 0.35f, 0f, island.Name == "Summit" ? 1.5f : 1f);
+                }
+            }
+        }
+
+        private void UpdateHints()
+        {
+            var inv = _interaction.Inventory;
+            float t = PlayTime;
+            if (_interaction.BlocksMined == 0 && t > 3.5f)
+            {
+                _hud.ShowHint("Hold left click on a block to mine it", 1f);
+                return;
+            }
+            if (_interaction.BlocksPlaced == 0 && _interaction.BlocksMined > 0)
+            {
+                if (inv.CountAll() >= 3)
+                {
+                    _hud.ShowHint("Right click to place. Look down past an edge to build outward", 1f);
+                }
+                else
+                {
+                    _hud.ShowHint("Keep mining. Blocks you gather fill your pockets", 1f);
+                }
+                return;
+            }
+            if (_interaction.BlocksPlaced > 0 && _hintsShown.Add("bridge"))
+            {
+                _hud.ShowHint("Build across the gaps. The column of light marks the summit", 6f);
+                return;
+            }
+            // Pressed against a wall taller than a step for a moment: explain how to climb it.
+            _wallTime = FacingTallWall() && inv.CountAll() > 0 ? _wallTime + Time.deltaTime : 0f;
+            if (_wallTime > 1.8f && PlayTime - _lastClimbHint > 25f && _climbHints < 3)
+            {
+                _lastClimbHint = PlayTime;
+                _climbHints++;
+                _hud.ShowHint("Place a block at the foot of the wall to make a step, or jump and place one beneath you", 7f);
+                return;
+            }
+            if (_cycle.NightAmount > 0.5f && _hintsShown.Add("night"))
+            {
+                _hud.ShowHint("Night is falling. Lanterns mark the way", 6f);
+                return;
+            }
+            if (CurrentIslandName == "Falls" && _player.Position.y > 78f && _hintsShown.Add("cave"))
+            {
+                _hud.ShowHint("Lanterns glow at the mouth of a cave across the gap", 6f);
+            }
+        }
+
+        private float _wallTime;
+        private float _lastClimbHint = -100f;
+        private int _climbHints;
+
+        private bool FacingTallWall()
+        {
+            if (!_player.Grounded)
+            {
+                return false;
+            }
+            Vector3 flat = _player.LookDirection;
+            flat.y = 0f;
+            if (flat.sqrMagnitude < 0.01f || _player.Input.Move.y <= 0.1f)
+            {
+                return false;
+            }
+            Vector3 ahead = _player.Position + flat.normalized * 0.8f;
+            int x = Mathf.FloorToInt(ahead.x);
+            int z = Mathf.FloorToInt(ahead.z);
+            int y = Mathf.FloorToInt(_player.Position.y + 0.05f);
+            return _world.IsSolid(x, y, z) && _world.IsSolid(x, y + 1, z);
+        }
+
+        private void OnHintRequested(string id)
+        {
+            if (id == "empty")
+            {
+                _hud.ShowHint("Your pockets are empty. Mine some blocks first", 3f);
+            }
+        }
+
+        private void UpdateEnding(float dt)
+        {
+            _endingTime += dt;
+            Vector3 beacon = _world.Layout.Beacon;
+            float a = _endingTime * 0.08f + Mathf.Atan2(_endingFrom.z - beacon.z, _endingFrom.x - beacon.x);
+            float radius = Mathf.Lerp(4f, 26f, Mathf.SmoothStep(0f, 1f, _endingTime / 6f));
+            float height = Mathf.Lerp(2f, 14f, Mathf.SmoothStep(0f, 1f, _endingTime / 6f));
+            Vector3 orbit = beacon + new Vector3(Mathf.Cos(a) * radius, height, Mathf.Sin(a) * radius);
+            Vector3 pos = Vector3.Lerp(_endingFrom, orbit, Mathf.SmoothStep(0f, 1f, _endingTime / 2f));
+            _camera.transform.position = pos;
+            Vector3 lookAt = beacon + Vector3.up * Mathf.Lerp(2f, 10f, Mathf.Clamp01(_endingTime / 6f));
+            _camera.transform.rotation = Quaternion.Slerp(_camera.transform.rotation, Quaternion.LookRotation(lookAt - pos), 1f - Mathf.Exp(-2f * dt));
+            _camera.fieldOfView = Mathf.Lerp(_camera.fieldOfView, 66f, dt);
+            if (PostFx.Instance != null)
+            {
+                PostFx.Instance.EndingAmount = Mathf.Clamp01(1f - (_endingTime - 1f) / 5f) * 0.8f;
+            }
+            if (_endingTime > 3f && !_ending.Shown)
+            {
+                _ending.Show();
+            }
+        }
+
+        // ---------------------------------------------------------------- performance
+
+        private void TrackPerformance(float dt)
+        {
+            _fpsFrames++;
+            _fpsTimer += dt;
+            _worstThisWindow = Mathf.Max(_worstThisWindow, dt * 1000f);
+            if (_fpsTimer >= 1f)
+            {
+                AverageFps = _fpsFrames / _fpsTimer;
+                WorstFrameMs = _worstThisWindow;
+                _fpsFrames = 0;
+                _fpsTimer = 0f;
+                _worstThisWindow = 0f;
+                // Hold the frame rate: lower the internal resolution a step if frames run long for a few seconds.
+                if (State == GameState.Playing || State == GameState.Exploring)
+                {
+                    _lowFpsTime = AverageFps < 55f ? _lowFpsTime + 1f : 0f;
+                    if (_lowFpsTime >= 3f && _urp != null && _urp.renderScale > 0.62f)
+                    {
+                        ApplyRenderScale(_urp.renderScale - 0.1f);
+                        _lowFpsTime = 0f;
+                        Debug.Log($"[TheShift] Render scale lowered to {_urp.renderScale:F2} to hold frame rate");
+                    }
+                }
+            }
+        }
+
+        private void ApplyRenderScale(float scale)
+        {
+            if (_urp == null)
+            {
+                return;
+            }
+            // Very tall screens render internally at about 1200 lines; the UI stays sharp at native size.
+            float cap = Mathf.Min(1f, 1250f / Mathf.Max(1, Screen.height));
+            _urp.renderScale = Mathf.Clamp(Mathf.Min(scale, cap), 0.5f, 1f);
+        }
+
+        public float RenderScale => _urp != null ? _urp.renderScale : 1f;
+
+        // ---------------------------------------------------------------- playtest hooks
+
+        public void DebugSetTitleCamera(Vector3 position, Vector3 lookAt)
+        {
+            _camera.transform.SetParent(null, true);
+            _camera.transform.position = position;
+            _camera.transform.rotation = Quaternion.LookRotation(lookAt - position);
+        }
+
+        /// <summary>Hides the interface and the first-person hands, for clean press screenshots.</summary>
+        public void DebugSetCleanView(bool clean)
+        {
+            if (_canvas != null)
+            {
+                _canvas.enabled = !clean;
+            }
+            if (_hands != null && (State == GameState.Playing || State == GameState.Exploring))
+            {
+                _hands.gameObject.SetActive(!clean);
+            }
+        }
+
+        public float DebugTitlePullBack { get; set; }
+
+        public void DebugAttachCamera()
+        {
+            if (_player != null && (State == GameState.Playing || State == GameState.Exploring))
+            {
+                _camera.transform.SetParent(_player.CameraRig, false);
+                _camera.transform.localPosition = Vector3.zero;
+                _camera.transform.localRotation = Quaternion.identity;
+            }
+        }
+
+        public void DebugSetTime(float t)
+        {
+            _cycle.TimeOfDay = Mathf.Clamp01(t);
+        }
+
+        public Camera MainCamera => _camera;
+    }
+}

@@ -1,0 +1,102 @@
+name: Build and release
+
+# Pushing a version tag (v1.0.0) builds the Windows and web versions with Unity and publishes them, with the
+# devlog, as a GitHub release. Unity builds need a licence, so they run only when these repository secrets are
+# set: UNITY_LICENSE (contents of the .ulf file), UNITY_EMAIL and UNITY_PASSWORD. The checks job always runs.
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  checks:
+    name: Checks
+    runs-on: ubuntu-latest
+    outputs:
+      unity: ${{ steps.licence.outputs.available }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Playtest scripts parse
+        run: for f in Tools/playtest/*.js; do node --check "$f"; done
+      - name: Blender model script compiles
+        run: python3 -m py_compile Tools/blender/make_models.py
+      - name: Unity licence available?
+        id: licence
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        run: |
+          if [ -n "$UNITY_LICENSE" ]; then echo "available=true" >> "$GITHUB_OUTPUT"; else echo "available=false" >> "$GITHUB_OUTPUT"; echo "::notice::Unity secrets not set, skipping builds"; fi
+
+  build:
+    name: Build ${{ matrix.name }}
+    needs: checks
+    if: needs.checks.outputs.unity == 'true' && (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            target: StandaloneWindows64
+            method: TheShift.EditorTools.BuildScript.BuildWindows
+            folder: Builds/Windows
+          - name: Web
+            target: WebGL
+            method: TheShift.EditorTools.BuildScript.BuildWeb
+            folder: Builds/Web
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-${{ matrix.target }}-${{ hashFiles('Packages/packages-lock.json', 'ProjectSettings/ProjectVersion.txt') }}
+          restore-keys: Library-${{ matrix.target }}-
+      - uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: ${{ matrix.target }}
+          buildMethod: ${{ matrix.method }}
+      - name: Package
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          [ "$GITHUB_REF_TYPE" = "tag" ] || version="dev"
+          sudo chown -R "$USER" "${{ matrix.folder }}"
+          rm -rf "${{ matrix.folder }}"/*_BurstDebugInformation_DoNotShip
+          (cd "${{ matrix.folder }}" && zip -qr "$GITHUB_WORKSPACE/The-Shift-$version-${{ matrix.name }}.zip" .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: The-Shift-${{ matrix.name }}
+          path: The-Shift-*.zip
+
+  release:
+    name: Publish release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: The Shift ${{ github.ref_name }}
+          body_path: DEVLOG.md
+          files: |
+            The-Shift-*.zip
+            DEVLOG.md
+          fail_on_unmatched_files: true

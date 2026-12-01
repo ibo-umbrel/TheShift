@@ -1,0 +1,127 @@
+<p align="center">
+  <img src="docs/press/cover-630x500.png" alt="The Shift: a sky whale glides over the floating meadow and the block-built title" width="630">
+</p>
+
+# The Shift
+
+**Climb from the lowest island to the highest, before the stars come out.**
+
+| | |
+| --- | --- |
+| Version | 1.0.0 |
+| Platforms | Web browser (WebGL 2), Windows 10/11 (64-bit) |
+| Genre | Exploration, building, climbing |
+| Play time | About 5 to 10 minutes for a first climb |
+| Players | Single player |
+| Input | Mouse and keyboard |
+| Engine | Unity 6, every texture, sound and model made in code and Blender |
+| Downloads | [GitHub releases](https://github.com/ibo-umbrel/TheShift/releases) |
+
+## Store page text (itch.io)
+
+**Short description**
+
+A voxel climb across floating sky islands at sunset. Mine, build bridges and stairs, and reach the summit.
+
+**Full description**
+
+A world of floating islands hangs over a sea of clouds, lit gold by a sun that is slowly setting. You start on a
+small meadow far below. High above, a column of light rises from the ruins on the highest island.
+
+Mine the islands for blocks, then build your way up: bridges across the gaps, stairs up the cliffs. Cross an old
+plank bridge with broken stretches, climb past a two-tier waterfall pouring into the clouds, find the lantern-lit
+cave that spirals up through Skyglass Hollow, hop the drift stones to the hanging garden, and rebuild the collapsed
+stair to the summit.
+
+Watch your step. Falling off an island is a long way down.
+
+On the way:
+
+- **A sky whale,** enormous and harmless, rises out of the clouds and swims between the islands with a small garden
+  growing on its back.
+- **Tufts,** small moss creatures that watch you, come closer if you keep still, and scatter if you rush them.
+- **Sunset into night.** The light shifts from gold to violet to a starry night with a moon and a faint aurora, and
+  the lanterns light the way.
+- **Blocks with soft light:** corner shading, real sun and moon shadows, dark caves lit by glowing crystals, water
+  that moves and fog that melts the distant islands into the sky.
+- **Every sound made in code:** footsteps, mining, the whale's song, wind, waterfalls, crickets and gentle music.
+
+**Suggested itch.io settings**
+
+| Setting | Value |
+| --- | --- |
+| Kind of project | HTML (upload `The-Shift-1.0.0-Web.zip`, tick "This file will be played in the browser") |
+| Also upload | `The-Shift-1.0.0-Windows.zip`, platform Windows |
+| Embed size | 1280 x 720, fullscreen button on, mobile friendly off |
+| Classification | Games |
+| Genre | Adventure |
+| Tags | voxel, building, exploration, atmospheric, relaxing, first-person, short, sandbox, procedural |
+| Cover image | `docs/press/cover-630x500.png` (larger copy: `cover-1260x1000.png`) |
+| Screenshots | `docs/screenshots/` |
+| Icon | `docs/press/icon-512.png` |
+
+## Install and play
+
+**Windows**
+
+1. Download `The-Shift-1.0.0-Windows.zip` from the release page.
+2. Extract the whole folder anywhere.
+3. Run `TheShift.exe`. No installer and no internet connection are needed.
+
+Windows SmartScreen may warn about an unrecognised app because the build is not code-signed. Choose
+**More info**, then **Run anyway**.
+
+**Web browser**
+
+Play it on the itch.io page, or run it yourself offline:
+
+1. Download and extract `The-Shift-1.0.0-Web.zip`.
+2. Serve the extracted folder over HTTP, for example with Python:
+
+   ```powershell
+   python -m http.server 8000
+   ```
+
+3. Open `http://localhost:8000` in Chrome, Edge or Firefox.
+
+Opening `index.html` directly from disk does not work: browsers refuse to load WebAssembly from `file://`.
+
+**Requirements**
+
+- A GPU with DirectX 11 or WebGL 2 support. Integrated graphics are fine: it holds about 120 fps at 1920 x 1080 on
+  an Intel Arc 140V laptop GPU.
+- About 100 MB of disk space for the Windows version.
+
+## Controls
+
+| Action | Input |
+| --- | --- |
+| Look around | Mouse |
+| Walk | W A S D |
+| Run | Double-tap W |
+| Jump | Space |
+| Mine a block | Hold left mouse button |
+| Place a block | Right mouse button |
+| Choose a block | 1 to 9, or the mouse wheel |
+| Sneak (never walk off an edge) | Shift |
+| Pause | Esc |
+
+Look down past an edge and right-click to build outward. To climb, look straight down, jump and place a block
+beneath you.
+
+## Screenshots
+
+| | |
+| --- | --- |
+| ![Title screen](docs/screenshots/01-title.png) | ![The sky whale](docs/screenshots/02-sky-whale.png) |
+| ![The meadow](docs/screenshots/03-the-meadow.png) | ![Mining](docs/screenshots/04-mining.png) |
+| ![The falls](docs/screenshots/05-the-falls.png) | ![Skyglass hollow](docs/screenshots/06-skyglass-hollow.png) |
+| ![A tuft](docs/screenshots/07-a-tuft.png) | ![The long fall](docs/screenshots/08-the-long-fall.png) |
+| ![The summit at night](docs/screenshots/09-night-summit.png) | <img src="docs/press/icon-512.png" alt="App icon" width="256"> |
+
+All images are unedited renders from the game itself, scaled and cropped. The cover is the title scene with the
+whale passing; the icon is a tuft from the hanging garden.
+
+## Release notes
+
+See [DEVLOG.md](DEVLOG.md) for the full development log of version 1.0.0.

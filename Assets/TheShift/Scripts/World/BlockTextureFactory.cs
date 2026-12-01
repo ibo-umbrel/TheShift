@@ -1,0 +1,551 @@
+using UnityEngine;
+
+namespace TheShift.World
+{
+    /// <summary>
+    /// Paints every block texture in code into a texture array. Opaque blocks use alpha as an emission mask;
+    /// plants use alpha as coverage.
+    /// </summary>
+    public static class BlockTextureFactory
+    {
+        public const int Size = 16;
+        public const int CrackStages = 8;
+
+        private static Color32[][] _layerPixels;
+
+        public static Color32[] GetLayerPixels(TexLayer layer)
+        {
+            return _layerPixels[(int)layer];
+        }
+
+        public static Texture2DArray CreateBlockArray()
+        {
+            int count = (int)TexLayer.Count;
+            _layerPixels = new Color32[count][];
+            var array = new Texture2DArray(Size, Size, count, TextureFormat.RGBA32, true, false)
+            {
+                filterMode = FilterMode.Point,
+                wrapMode = TextureWrapMode.Repeat,
+                anisoLevel = 0,
+                name = "BlockTextures"
+            };
+            for (int i = 0; i < count; i++)
+            {
+                var pixels = new Color32[Size * Size];
+                for (int y = 0; y < Size; y++)
+                {
+                    for (int x = 0; x < Size; x++)
+                    {
+                        pixels[y * Size + x] = Paint((TexLayer)i, x, y);
+                    }
+                }
+                _layerPixels[i] = pixels;
+                array.SetPixels32(pixels, i, 0);
+            }
+            array.Apply(true, false);
+            return array;
+        }
+
+        public static Texture2DArray CreateCrackArray()
+        {
+            var array = new Texture2DArray(Size, Size, CrackStages, TextureFormat.RGBA32, true, false)
+            {
+                filterMode = FilterMode.Point,
+                wrapMode = TextureWrapMode.Repeat,
+                name = "CrackTextures"
+            };
+            for (int stage = 0; stage < CrackStages; stage++)
+            {
+                var pixels = new Color32[Size * Size];
+                float progress = (stage + 1f) / CrackStages;
+                for (int y = 0; y < Size; y++)
+                {
+                    for (int x = 0; x < Size; x++)
+                    {
+                        pixels[y * Size + x] = new Color32(0, 0, 0, 0);
+                    }
+                }
+                // Crack lines walk outward from a few seeds; more and longer lines at later stages.
+                int lines = 2 + stage;
+                for (int l = 0; l < lines; l++)
+                {
+                    float px = 3 + Noise.Hash01(l, 0, 1, 77) * 10f;
+                    float py = 3 + Noise.Hash01(l, 0, 2, 77) * 10f;
+                    float angle = Noise.Hash01(l, 0, 3, 77) * Mathf.PI * 2f;
+                    int length = Mathf.RoundToInt(3 + progress * 12f);
+                    for (int s = 0; s < length; s++)
+                    {
+                        int ix = Mathf.FloorToInt(px) & 15;
+                        int iy = Mathf.FloorToInt(py) & 15;
+                        pixels[iy * Size + ix] = new Color32(20, 16, 14, (byte)(150 + 80 * progress));
+                        angle += (Noise.Hash01(l, s, 4, 77) - 0.5f) * 1.4f;
+                        px += Mathf.Cos(angle);
+                        py += Mathf.Sin(angle);
+                    }
+                }
+                array.SetPixels32(pixels, stage, 0);
+            }
+            array.Apply(true, false);
+            return array;
+        }
+
+        // ---- painting helpers ----
+
+        private static float H(int x, int y, int seed)
+        {
+            return Noise.Hash01(x & 15, y & 15, 0, seed);
+        }
+
+        /// <summary>Tileable smooth value noise over the 16px tile.</summary>
+        private static float V(int x, int y, int cell, int seed)
+        {
+            int period = Size / cell;
+            float fx = (float)x / cell;
+            float fy = (float)y / cell;
+            int x0 = Mathf.FloorToInt(fx);
+            int y0 = Mathf.FloorToInt(fy);
+            float tx = fx - x0;
+            float ty = fy - y0;
+            tx = tx * tx * (3f - 2f * tx);
+            ty = ty * ty * (3f - 2f * ty);
+            float a = Noise.Hash01(((x0 % period) + period) % period, ((y0 % period) + period) % period, 1, seed);
+            float b = Noise.Hash01((((x0 + 1) % period) + period) % period, ((y0 % period) + period) % period, 1, seed);
+            float c = Noise.Hash01(((x0 % period) + period) % period, (((y0 + 1) % period) + period) % period, 1, seed);
+            float d = Noise.Hash01((((x0 + 1) % period) + period) % period, (((y0 + 1) % period) + period) % period, 1, seed);
+            return Mathf.Lerp(Mathf.Lerp(a, b, tx), Mathf.Lerp(c, d, tx), ty);
+        }
+
+        private static Color Shade(Color c, float amount)
+        {
+            return new Color(Mathf.Clamp01(c.r * amount), Mathf.Clamp01(c.g * amount), Mathf.Clamp01(c.b * amount), c.a);
+        }
+
+        private static Color32 Opaque(Color c, float emission = 0f)
+        {
+            c.a = emission;
+            return c;
+        }
+
+        private static readonly Color Clear = new Color(0, 0, 0, 0);
+
+        private static Color32 Paint(TexLayer layer, int x, int y)
+        {
+            switch (layer)
+            {
+                case TexLayer.GrassTop: return Opaque(GrassTop(x, y));
+                case TexLayer.GrassSide: return Opaque(GrassSide(x, y));
+                case TexLayer.Dirt: return Opaque(Dirt(x, y, 11));
+                case TexLayer.Stone: return Opaque(Stone(x, y, 21));
+                case TexLayer.StrataOchre: return Opaque(Strata(x, y, new Color(0.78f, 0.52f, 0.29f), 31));
+                case TexLayer.StrataRust: return Opaque(Strata(x, y, new Color(0.62f, 0.32f, 0.21f), 32));
+                case TexLayer.StrataCream: return Opaque(Strata(x, y, new Color(0.87f, 0.77f, 0.6f), 33));
+                case TexLayer.DeepRock: return Opaque(DeepRock(x, y));
+                case TexLayer.MossStone: return Opaque(MossStone(x, y));
+                case TexLayer.Sand: return Opaque(Sand(x, y));
+                case TexLayer.LogSide: return Opaque(LogSide(x, y));
+                case TexLayer.LogTop: return Opaque(LogTop(x, y));
+                case TexLayer.Leaves: return Opaque(Leaves(x, y));
+                case TexLayer.Planks: return Opaque(Planks(x, y));
+                case TexLayer.Skyglass: return Skyglass(x, y);
+                case TexLayer.PaleBrick: return Opaque(PaleBrick(x, y, 61));
+                case TexLayer.GildedBrick: return Opaque(GildedBrick(x, y));
+                case TexLayer.LanternSide: return LanternSide(x, y);
+                case TexLayer.LanternTop: return LanternTop(x, y);
+                case TexLayer.TallGrass: return TallGrass(x, y);
+                case TexLayer.FlowerRed: return Flower(x, y, new Color(0.86f, 0.2f, 0.16f), new Color(0.25f, 0.08f, 0.06f), 81);
+                case TexLayer.FlowerYellow: return Flower(x, y, new Color(0.98f, 0.78f, 0.22f), new Color(0.75f, 0.4f, 0.1f), 82);
+                case TexLayer.FlowerWhite: return Flower(x, y, new Color(0.96f, 0.95f, 0.9f), new Color(0.95f, 0.75f, 0.2f), 83);
+                case TexLayer.Fern: return Fern(x, y);
+                case TexLayer.Vine: return Vine(x, y);
+                default: return new Color32(255, 0, 255, 0);
+            }
+        }
+
+        private static Color Dirt(int x, int y, int seed)
+        {
+            var c = new Color(0.43f, 0.29f, 0.19f);
+            c = Shade(c, 0.86f + V(x, y, 4, seed) * 0.24f + (H(x, y, seed) - 0.5f) * 0.12f);
+            float h = H(x, y, seed + 1);
+            if (h > 0.93f)
+            {
+                c = new Color(0.56f, 0.47f, 0.38f);
+            }
+            else if (h < 0.07f)
+            {
+                c = Shade(c, 0.7f);
+            }
+            return c;
+        }
+
+        private static Color GrassTop(int x, int y)
+        {
+            var c = new Color(0.35f, 0.5f, 0.19f);
+            c = Shade(c, 0.85f + V(x, y, 8, 3) * 0.2f + V(x, y, 4, 4) * 0.1f);
+            float h = H(x, y, 5);
+            if (h > 0.84f)
+            {
+                c = Shade(new Color(0.45f, 0.61f, 0.24f), 0.95f + H(x, y, 6) * 0.1f);
+            }
+            else if (h < 0.09f)
+            {
+                c = new Color(0.29f, 0.43f, 0.16f);
+            }
+            return c;
+        }
+
+        private static Color GrassSide(int x, int y)
+        {
+            var dirt = Dirt(x, y, 12);
+            int depth = 2 + (H(x, 0, 7) > 0.45f ? 1 : 0) + (H(x, 0, 8) > 0.8f ? 2 : 0);
+            int fringeStart = Size - depth;
+            if (y >= fringeStart)
+            {
+                return Shade(GrassTop(x, y), 0.9f);
+            }
+            if (y == fringeStart - 1)
+            {
+                return Shade(dirt, 0.72f);
+            }
+            return dirt;
+        }
+
+        private static Color Stone(int x, int y, int seed)
+        {
+            var c = new Color(0.5f, 0.5f, 0.52f);
+            c = Shade(c, 0.84f + V(x, y, 8, seed) * 0.18f + V(x, y, 4, seed + 1) * 0.1f + (H(x, y, seed) - 0.5f) * 0.06f);
+            // Hairline cracks follow a noise contour.
+            float n = V(x, y, 4, seed + 2);
+            if (Mathf.Abs(n - 0.5f) < 0.035f)
+            {
+                c = Shade(c, 0.72f);
+            }
+            if (H(x, y, seed + 3) > 0.95f)
+            {
+                c = Shade(c, 1.18f);
+            }
+            return c;
+        }
+
+        private static Color Strata(int x, int y, Color baseColor, int seed)
+        {
+            float wobble = (V(x, 0, 8, seed) - 0.5f) * 2f;
+            float band = Mathf.Sin((y + wobble) * 1.35f + seed);
+            var c = Shade(baseColor, 0.9f + band * 0.07f + V(x, y, 4, seed + 1) * 0.1f + (H(x, y, seed) - 0.5f) * 0.07f);
+            int line = Mathf.RoundToInt(y + wobble);
+            if (line == 5 || line == 11)
+            {
+                c = Shade(c, 0.78f);
+            }
+            if (line == 6 || line == 12)
+            {
+                c = Shade(c, 1.07f);
+            }
+            if (H(x, y, seed + 2) > 0.96f)
+            {
+                c = Shade(c, 0.7f);
+            }
+            return c;
+        }
+
+        private static Color DeepRock(int x, int y)
+        {
+            var c = new Color(0.23f, 0.22f, 0.26f);
+            c = Shade(c, 0.85f + V(x, y, 4, 41) * 0.3f);
+            float h = H(x, y, 42);
+            if (h > 0.9f)
+            {
+                c = new Color(0.36f, 0.35f, 0.39f);
+            }
+            else if (h < 0.08f)
+            {
+                c = Shade(c, 0.65f);
+            }
+            return c;
+        }
+
+        private static Color MossStone(int x, int y)
+        {
+            var c = Stone(x, y, 23);
+            float moss = V(x, y, 4, 51) + (y / 15f) * 0.35f;
+            if (moss > 0.72f)
+            {
+                c = Shade(new Color(0.33f, 0.46f, 0.21f), 0.85f + H(x, y, 52) * 0.25f);
+            }
+            else if (moss > 0.66f)
+            {
+                c = Color.Lerp(c, new Color(0.3f, 0.4f, 0.2f), 0.5f);
+            }
+            return c;
+        }
+
+        private static Color Sand(int x, int y)
+        {
+            var c = new Color(0.88f, 0.78f, 0.56f);
+            c = Shade(c, 0.93f + V(x, y, 8, 55) * 0.08f + (H(x, y, 56) - 0.5f) * 0.08f);
+            if (H(x, y, 57) > 0.94f)
+            {
+                c = Shade(c, 0.8f);
+            }
+            return c;
+        }
+
+        private static Color LogSide(int x, int y)
+        {
+            var c = new Color(0.37f, 0.26f, 0.17f);
+            float stripe = H(x, 0, 61);
+            c = Shade(c, 0.82f + stripe * 0.3f + (V(x, y, 4, 62) - 0.5f) * 0.15f);
+            if ((x == 3 || x == 9 || x == 13) && H(x, y / 3, 63) > 0.25f)
+            {
+                c = Shade(c, 0.62f);
+            }
+            if (H(x, y, 64) > 0.95f)
+            {
+                c = Shade(c, 1.25f);
+            }
+            return c;
+        }
+
+        private static Color LogTop(int x, int y)
+        {
+            float dx = x - 7.5f;
+            float dy = y - 7.5f;
+            float r = Mathf.Sqrt(dx * dx + dy * dy);
+            if (r > 6.9f)
+            {
+                return LogSide(x, y);
+            }
+            float ring = Mathf.Sin(r * 2.1f + V(x, y, 4, 65) * 2f);
+            var c = new Color(0.66f, 0.5f, 0.31f);
+            c = Shade(c, 0.9f + ring * 0.08f);
+            if (r < 1.2f)
+            {
+                c = Shade(c, 0.8f);
+            }
+            return c;
+        }
+
+        private static Color Leaves(int x, int y)
+        {
+            float blob = V(x, y, 4, 71) * 0.6f + V(x, y, 2, 72) * 0.4f;
+            Color c;
+            if (blob > 0.62f)
+            {
+                c = new Color(0.39f, 0.56f, 0.22f);
+            }
+            else if (blob > 0.42f)
+            {
+                c = new Color(0.3f, 0.46f, 0.18f);
+            }
+            else
+            {
+                c = new Color(0.21f, 0.34f, 0.13f);
+            }
+            float h = H(x, y, 73);
+            if (h > 0.9f && blob > 0.5f)
+            {
+                c = new Color(0.47f, 0.63f, 0.26f);
+            }
+            if (h < 0.04f)
+            {
+                c = new Color(0.17f, 0.27f, 0.11f);
+            }
+            return c;
+        }
+
+        private static Color Planks(int x, int y)
+        {
+            int board = y / 4;
+            int shift = Mathf.FloorToInt(H(board, 0, 81) * 16f);
+            int bx = (x + shift) & 15;
+            var c = new Color(0.6f, 0.43f, 0.27f);
+            c = Shade(c, 0.86f + H(board, 1, 82) * 0.2f);
+            c = Shade(c, 0.95f + Mathf.Sin(bx * 0.9f + y * 2.3f + board) * 0.04f + (H(x, y, 83) - 0.5f) * 0.06f);
+            if (y % 4 == 0)
+            {
+                c = Shade(c, 0.6f);
+            }
+            if (bx == 0)
+            {
+                c = Shade(c, 0.66f);
+            }
+            if ((bx == 2 || bx == 13) && y % 4 == 2)
+            {
+                c = new Color(0.25f, 0.22f, 0.2f);
+            }
+            // Weathered, sun-bleached patches.
+            if (V(x, y, 8, 84) > 0.7f)
+            {
+                c = Color.Lerp(c, new Color(0.62f, 0.58f, 0.52f), 0.35f);
+            }
+            return c;
+        }
+
+        private static Color32 Skyglass(int x, int y)
+        {
+            // Pale crystal shards growing out of dark rock.
+            float best = 0f;
+            for (int i = 0; i < 4; i++)
+            {
+                float cx = 2 + H(i, 0, 91) * 12f;
+                float cy = 2 + H(i, 1, 91) * 12f;
+                float s = 2.2f + H(i, 2, 91) * 2.5f;
+                float d = (Mathf.Abs(x - cx) * 1.6f + Mathf.Abs(y - cy)) / s;
+                best = Mathf.Max(best, 1f - d);
+            }
+            if (best > 0f)
+            {
+                var crystal = Color.Lerp(new Color(0.24f, 0.62f, 0.66f), new Color(0.78f, 1f, 0.95f), best);
+                if (H(x, y, 92) > 0.85f)
+                {
+                    crystal = new Color(0.92f, 1f, 1f);
+                }
+                return Opaque(crystal, 0.55f + best * 0.45f);
+            }
+            return Opaque(DeepRock(x, y));
+        }
+
+        private static Color PaleBrick(int x, int y, int seed)
+        {
+            int row = y / 4;
+            int offset = (row % 2) * 4;
+            int bx = (x + offset) & 15;
+            int brick = (bx / 8) + row * 2;
+            if (y % 4 == 3 || bx % 8 == 7)
+            {
+                return Shade(new Color(0.6f, 0.56f, 0.5f), 0.95f + H(x, y, seed) * 0.08f);
+            }
+            var c = new Color(0.87f, 0.83f, 0.75f);
+            c = Shade(c, 0.9f + H(brick, 0, seed + 1) * 0.12f + (H(x, y, seed + 2) - 0.5f) * 0.06f);
+            if (V(x, y, 4, seed + 3) > 0.78f)
+            {
+                c = Shade(c, 0.88f);
+            }
+            return c;
+        }
+
+        private static Color GildedBrick(int x, int y)
+        {
+            if (y >= 6 && y <= 9)
+            {
+                var gold = new Color(0.9f, 0.7f, 0.34f);
+                gold = Shade(gold, 0.88f + (y == 9 ? 0.18f : 0f) - (y == 6 ? 0.14f : 0f));
+                int m = (x + (y - 6)) % 4;
+                if (m == 0 && (y == 7 || y == 8))
+                {
+                    gold = Shade(gold, 0.68f);
+                }
+                return gold;
+            }
+            return PaleBrick(x, y, 62);
+        }
+
+        private static Color32 LanternSide(int x, int y)
+        {
+            bool frame = x <= 1 || x >= 14 || y <= 1 || y >= 14 || x == 7 || x == 8;
+            if (frame)
+            {
+                return Opaque(Shade(new Color(0.16f, 0.13f, 0.11f), 0.9f + H(x, y, 101) * 0.2f));
+            }
+            float dx = (x - 7.5f) / 7f;
+            float dy = (y - 7f) / 7f;
+            float glow = 1f - Mathf.Clamp01(dx * dx + dy * dy);
+            var c = Color.Lerp(new Color(0.95f, 0.55f, 0.22f), new Color(1f, 0.9f, 0.62f), glow);
+            return Opaque(c, 0.7f + glow * 0.3f);
+        }
+
+        private static Color32 LanternTop(int x, int y)
+        {
+            if (x >= 6 && x <= 9 && y >= 6 && y <= 9)
+            {
+                return Opaque(new Color(1f, 0.8f, 0.5f), 1f);
+            }
+            return Opaque(Shade(new Color(0.16f, 0.13f, 0.11f), 0.85f + H(x, y, 102) * 0.25f));
+        }
+
+        private static Color32 TallGrass(int x, int y)
+        {
+            for (int b = 0; b < 6; b++)
+            {
+                float baseX = 1.5f + H(b, 0, 111) * 13f;
+                float height = 7 + H(b, 1, 111) * 8f;
+                float lean = (H(b, 2, 111) - 0.5f) * 0.5f;
+                if (y > height)
+                {
+                    continue;
+                }
+                float bx = baseX + lean * y;
+                if (Mathf.Abs(x - bx) < 0.6f + (1f - y / height) * 0.4f)
+                {
+                    var c = Color.Lerp(new Color(0.22f, 0.36f, 0.13f), new Color(0.55f, 0.7f, 0.3f), y / height);
+                    return c;
+                }
+            }
+            return Clear;
+        }
+
+        private static Color32 Flower(int x, int y, Color petal, Color center, int seed)
+        {
+            // Two flowers per tile at different heights read as a little clump.
+            for (int f = 0; f < 2; f++)
+            {
+                int fx = f == 0 ? 5 : 11;
+                int top = f == 0 ? 11 : 8;
+                if (Mathf.Abs(x - fx) + Mathf.Abs(y - top) <= 2)
+                {
+                    if (x == fx && y == top)
+                    {
+                        return center;
+                    }
+                    return Shade(petal, 0.88f + H(x, y, seed) * 0.2f);
+                }
+                if (x == fx && y < top - 1)
+                {
+                    return new Color(0.25f, 0.42f, 0.15f);
+                }
+                if (y == top - 5 + f && (x == fx - 1 || x == fx + 1))
+                {
+                    return new Color(0.3f, 0.5f, 0.18f);
+                }
+            }
+            if (y < 3 && H(x, 0, seed + 1) > 0.5f && y < 1 + H(x, 1, seed + 1) * 3f)
+            {
+                return new Color(0.28f, 0.45f, 0.17f);
+            }
+            return Clear;
+        }
+
+        private static Color32 Fern(int x, int y)
+        {
+            for (int f = 0; f < 3; f++)
+            {
+                float dir = (f - 1) * 0.55f;
+                float px = 7.5f + dir * y;
+                float bend = y * y * 0.012f * Mathf.Sign(dir == 0 ? 1 : dir);
+                float d = Mathf.Abs(x - (px + bend));
+                float width = (y % 3 == 0) ? 2.2f : 0.7f;
+                if (y <= 14 - Mathf.Abs(f - 1) * 2 && d < width * (1f - y / 18f))
+                {
+                    return Color.Lerp(new Color(0.18f, 0.34f, 0.13f), new Color(0.4f, 0.6f, 0.24f), y / 14f);
+                }
+            }
+            return Clear;
+        }
+
+        private static Color32 Vine(int x, int y)
+        {
+            for (int s = 0; s < 3; s++)
+            {
+                float sx = 3 + s * 5 + Mathf.Sin(y * 0.8f + s * 2f) * 1.2f;
+                if (Mathf.Abs(x - sx) < 0.7f && y > H(s, 0, 121) * 6f)
+                {
+                    return new Color(0.22f, 0.34f, 0.14f);
+                }
+                if (Mathf.Abs(x - sx) < 1.8f && (y + s * 2) % 4 == 0 && y > H(s, 0, 121) * 6f)
+                {
+                    return new Color(0.36f, 0.52f, 0.2f);
+                }
+            }
+            return Clear;
+        }
+    }
+}

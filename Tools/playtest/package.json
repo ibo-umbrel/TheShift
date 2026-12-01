@@ -1,0 +1,13 @@
+{
+  "name": "the-shift-playtest",
+  "private": true,
+  "description": "Headless browser screenshots and scripted playtest for The Shift web build.",
+  "scripts": {
+    "serve": "node serve.js",
+    "shots": "node screenshots.js",
+    "playtest": "node playtest.js"
+  },
+  "dependencies": {
+    "playwright-core": "^1.57.0"
+  }
+}
