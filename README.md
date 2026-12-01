@@ -8,7 +8,7 @@
 
 | | |
 | --- | --- |
-| Version | 1.1.0 |
+| Version | 1.1.1 |
 | Platforms | Web browser (WebGL 2), Windows 10/11 (64-bit) |
 | Genre | Exploration, building, climbing |
 | Play time | About 5 to 10 minutes for a first climb |
@@ -50,8 +50,8 @@ On the way:
 
 | Setting | Value |
 | --- | --- |
-| Kind of project | HTML (upload `The-Shift-1.1.0-Web.zip`, tick "This file will be played in the browser") |
-| Also upload | `The-Shift-1.1.0-Windows.zip`, platform Windows |
+| Kind of project | HTML (upload `The-Shift-1.1.1-Web.zip`, tick "This file will be played in the browser") |
+| Also upload | `The-Shift-1.1.1-Windows.zip`, platform Windows |
 | Embed size | 1280 x 720, fullscreen button on, mobile friendly off |
 | Classification | Games |
 | Genre | Adventure |
@@ -64,7 +64,7 @@ On the way:
 
 **Windows**
 
-1. Download `The-Shift-1.1.0-Windows.zip` from the release page.
+1. Download `The-Shift-1.1.1-Windows.zip` from the release page.
 2. Extract the whole folder anywhere.
 3. Run `TheShift.exe`. No installer and no internet connection are needed.
 
@@ -75,7 +75,7 @@ Windows SmartScreen may warn about an unrecognised app because the build is not 
 
 Play it on the itch.io page, or run it yourself offline:
 
-1. Download and extract `The-Shift-1.1.0-Web.zip`.
+1. Download and extract `The-Shift-1.1.1-Web.zip`.
 2. Serve the extracted folder over HTTP, for example with Python:
 
    ```powershell
@@ -146,4 +146,4 @@ whale passing; the icon is a tuft from the hanging garden.
 
 ## Release notes
 
-See [DEVLOG.md](DEVLOG.md) for what changed in version 1.1.0 and the full development log of version 1.0.0.
+See [DEVLOG.md](DEVLOG.md) for what changed in versions 1.1.0 and 1.1.1 and the full development log of version 1.0.0.
