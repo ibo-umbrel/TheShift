@@ -102,6 +102,29 @@ namespace TheShift.Audio
             Ready = true;
         }
 
+        /// <summary>
+        /// Synthesises every clip again and returns a map from each old clip to its replacement. Unity empties clips
+        /// made with AudioClip.Create when it resets its audio system (for example when the output device changes),
+        /// and from then on they play as silence. The old clips are left for the caller to release once nothing
+        /// refers to them.
+        /// </summary>
+        public static Dictionary<AudioClip, AudioClip> Rebuild()
+        {
+            var old = new Dictionary<SoundId, AudioClip[]>(Clips);
+            Ready = false;
+            Build();
+            var replacements = new Dictionary<AudioClip, AudioClip>();
+            foreach (var pair in old)
+            {
+                AudioClip[] fresh = Clips[pair.Key];
+                for (int i = 0; i < pair.Value.Length; i++)
+                {
+                    replacements[pair.Value[i]] = fresh[i % fresh.Length];
+                }
+            }
+            return replacements;
+        }
+
         private static void Add(SoundId id, int variants, Func<int, float[]> make)
         {
             var clips = new AudioClip[variants];

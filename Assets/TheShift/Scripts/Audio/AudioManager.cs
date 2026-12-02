@@ -43,6 +43,38 @@ namespace TheShift.Audio
         private void Awake()
         {
             Instance = this;
+            AudioSettings.OnAudioConfigurationChanged += OnAudioConfigurationChanged;
+        }
+
+        private void OnDestroy()
+        {
+            AudioSettings.OnAudioConfigurationChanged -= OnAudioConfigurationChanged;
+        }
+
+        /// <summary>
+        /// Unity resets its audio system when the output device changes (headphones, a Bluetooth headset, a monitor's
+        /// speakers): every source stops and the synthesised clips lose their samples, so the game would stay silent.
+        /// Rebuild the clips, give every source its new clip and start the loops again.
+        /// </summary>
+        private void OnAudioConfigurationChanged(bool deviceWasChanged)
+        {
+            var replacements = SoundBank.Rebuild();
+            foreach (var source in FindObjectsByType<AudioSource>(FindObjectsInactive.Include))
+            {
+                if (source.clip == null || !replacements.TryGetValue(source.clip, out AudioClip fresh))
+                {
+                    continue;
+                }
+                source.clip = fresh;
+                if (source.loop && source.isActiveAndEnabled)
+                {
+                    source.Play();
+                }
+            }
+            foreach (AudioClip old in replacements.Keys)
+            {
+                Destroy(old);
+            }
         }
 
         public void Initialise(Transform listener)
