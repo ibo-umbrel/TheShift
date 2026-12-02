@@ -176,6 +176,11 @@ namespace TheShift.UI
             Menu.Add(title);
         }
 
+        public void SetHeading(string text)
+        {
+            _heading.Text = text;
+        }
+
         public void SetStats(float seconds, int gathered, int placed, int falls)
         {
             int minutes = Mathf.FloorToInt(seconds / 60f);

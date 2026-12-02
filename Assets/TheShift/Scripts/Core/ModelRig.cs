@@ -23,6 +23,55 @@ namespace TheShift
             ("Ears", "Body")
         };
 
+        public static readonly (string child, string parent)[] Tentacle =
+        {
+            ("Seg_1", "Seg_0"),
+            ("Seg_2", "Seg_1"),
+            ("Seg_3", "Seg_2"),
+            ("Seg_4", "Seg_3"),
+            ("Seg_5", "Seg_4"),
+            ("Eye", "Seg_4")
+        };
+
+        public static readonly (string child, string parent)[] Parasite =
+        {
+            ("Trunk", "Root"),
+            ("Head", "Trunk"),
+            ("Jaw", "Head"),
+            ("Eye_C", "Head"),
+            ("Eye_0", "Head"),
+            ("Eye_1", "Head"),
+            ("Eye_2", "Head"),
+            ("Eye_3", "Head"),
+            ("Eye_4", "Head"),
+            ("Eye_5", "Head"),
+            ("Eye_6", "Head"),
+            ("Eye_7", "Head"),
+            ("Socket_0", "Trunk"),
+            ("Socket_1", "Trunk"),
+            ("Socket_2", "Trunk"),
+            ("Socket_3", "Trunk")
+        };
+
+        public static readonly (string child, string parent)[] Lodger =
+        {
+            ("Leg_L0", "Body"),
+            ("Leg_L1", "Body"),
+            ("Leg_L2", "Body"),
+            ("Leg_R0", "Body"),
+            ("Leg_R1", "Body"),
+            ("Leg_R2", "Body"),
+            ("Front", "Body")
+        };
+
+        public static readonly (string child, string parent)[] Rider =
+        {
+            ("Head", "Body"),
+            ("Arm_L", "Body"),
+            ("Arm_R", "Body"),
+            ("Lantern", "Arm_R")
+        };
+
         public static void Rebuild(Transform root, (string child, string parent)[] chain)
         {
             foreach (var (childName, parentName) in chain)

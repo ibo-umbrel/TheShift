@@ -2,6 +2,36 @@
 
 All notable changes to The Shift. The newest version is at the top.
 
+## Unreleased
+
+**New: the summit is not the end (single player)**
+
+- **The sky whale arrives at the summit,** crusted with a dark blight, and parks its head at the edge. Jump onto it
+  and it lifts away with you on its back.
+- **Hollowmere, the Tenant.** A parasite rooted in the whale's back rises out of the crust in a short cutscene: a
+  smug squatter with a crown of bone, nine eyes and a lot to say. Its name and health bar sit at the top of the
+  screen, and its lines appear as subtitles over a murmuring, synthesised voice.
+- **A fight in three phases.** Its eyes: tentacles rear up over a red ring and slam down, then stay pinned long
+  enough to strike the eye at the wrist. Its brood: three brood sacs hatch Lodgers that rear before they lunge, while
+  the Tenant charges a Glare that sweeps across the back (take cover behind a ridge or a sac). The whale: it forces
+  the whale to roll (hold Shift to grip) and to dive (get behind a ridge out of the wind), then sags, spent, with
+  its great eye in reach.
+- **Falling off is a long drop into the clouds,** and the whale swoops under you: you wake on its back while the
+  Tenant gloats and heals a little (never past the start of its phase).
+- **Fly the freed whale.** When the Tenant dies its eyes burst, it crumbles, and the blight burns off the whale.
+  Then the whale is yours: the mouse (or A and D) steers and climbs, W and S set the pace, Space climbs and Shift
+  dives. Fly up through the summit's column of light for the ending. The ending's time now covers the fight and
+  the flight as well as the climb.
+- Boss music: a D minor piece that gains a layer each phase, and a D major theme for the flight. Every model,
+  sound and note is made by the project's own tools (Blender script and the code synthesiser).
+- A LAN world keeps the old summit ending, since the fight is built for one player.
+
+**Testing**
+
+- `-bosstest [folder]` plays the encounter from the summit to the ending with a bot using the real input, logs the
+  frame rate per stage, and saves screenshots to the folder. `-uncapped` turns vertical sync off for the
+  measurement. The web playtest continues from the summit into the fight.
+
 ## Version 1.1.2 (2 December 2026)
 
 - **Linux version.** Releases now include a 64-bit Linux build, with the same game and LAN multiplayer as Windows,

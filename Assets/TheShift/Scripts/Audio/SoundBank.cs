@@ -14,14 +14,17 @@ namespace TheShift.Audio
         WhaleCall, CreatureChirp, CreatureHop,
         WindLoop, WaterfallLoop, CricketsLoop, FallWindLoop, Bird,
         Whoosh, Summit, Pluck, Pad, Bell,
-        AmbientBed, TorchOn, TorchOff, TorchLoop
+        AmbientBed, TorchOn, TorchOff, TorchLoop,
+        TenantVoice, TenantRoar, TenantScreech, TenantHurt, TentacleSlam, FleshHit, ChitinClank, EyeBurst,
+        BeamCharge, BeamFire, Spit, Splat, LodgerChitter, LodgerBurst, SacBurst, WhaleGroan, Rumble, Dissolve,
+        BossBoom, BossClack, BossBass, BossStab, BossChoir
     }
 
     /// <summary>
     /// Every sound in the game, synthesised in code at startup (noise, filters, oscillators and a small reverb).
     /// On the web build these clips are played through the browser's Web Audio API by Unity's audio backend.
     /// </summary>
-    public static class SoundBank
+    public static partial class SoundBank
     {
         public const int Rate = 44100;
         private static readonly Dictionary<SoundId, AudioClip[]> Clips = new Dictionary<SoundId, AudioClip[]>();
@@ -99,6 +102,7 @@ namespace TheShift.Audio
             Add(SoundId.TorchOn, 1, i => TorchIgnite(0.45f));
             Add(SoundId.TorchOff, 1, i => Whoosh(0.35f));
             Add(SoundId.TorchLoop, 1, i => TorchCrackle(5f));
+            BuildBoss();
             Ready = true;
         }
 

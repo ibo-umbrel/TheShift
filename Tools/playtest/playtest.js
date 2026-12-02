@@ -3,6 +3,8 @@
 //    mines with the left button, picks a slot with a number key and places with the right button.
 // 2. Hands control to the in-game autopilot, which uses the same input layer to gather blocks, fall off an
 //    island on purpose, bridge gaps, climb and walk the cave to the summit.
+// 2b. At the summit the boss encounter begins; the in-game boss bot fights it through to the freed whale's flight
+//    and the ending.
 // 3. Records frame rate, console errors and screenshots along the way, then writes playtest-report.json.
 const fs = require("fs");
 const path = require("path");
@@ -157,20 +159,50 @@ const TIMEOUT_MINUTES = Number(process.env.PLAYTEST_MINUTES || 16);
         lastPeriodicShot = Date.now();
         report.screenshots.push(await h.shot(`play-t${Math.round((Date.now() - start) / 1000)}`));
       }
-      if (s.botDone || s.botFailure || s.state === "Ending") {
-        if (s.state === "Ending") {
-          await h.page.waitForTimeout(4500);
-          report.screenshots.push(await h.shot("play-ending"));
-        }
+      if (s.botDone || s.botFailure || s.state === "Ending" || s.state === "Boss") {
         break;
       }
     }
     s = await h.status();
+    const reachedSummit = s.summit;
+    const climbStatus = s;
+
+    // The summit starts the boss encounter: the boss bot plays it through to the freed whale's flight and the ending.
+    let bossEnded = false;
+    if (s.state === "Boss") {
+      log("summit reached: the boss encounter begins");
+      report.screenshots.push(await h.shot("boss-arrival"));
+      await h.send("bossbot");
+      let lastStage = "";
+      const bossStart = Date.now();
+      while (Date.now() - bossStart < 15 * 60000) {
+        await h.page.waitForTimeout(500);
+        s = await h.status();
+        if (!s) continue;
+        if (s.fps > 0) fpsSamples.push(s.fps);
+        const stage = `${s.bossStage}${s.bossStage === "Fight" ? "/" + s.bossPhase : ""}`;
+        if (stage !== lastStage) {
+          log(`boss: ${stage}  (health ${s.bossHealth.toFixed(0)}, falls ${s.falls}, fps ${s.fps.toFixed(0)})`);
+          lastStage = stage;
+          await h.page.waitForTimeout(1500);
+          report.screenshots.push(await h.shot(`boss-${stage.replace("/", "-").toLowerCase()}`));
+        }
+        if (s.state === "Ending") {
+          bossEnded = true;
+          await h.page.waitForTimeout(3000);
+          report.screenshots.push(await h.shot("play-ending"));
+          break;
+        }
+        if (s.bossBot === "failed") break;
+      }
+      s = await h.status();
+    }
     report.finalStatus = s;
-    check("falling off an island triggers the long fall and returns the player", s.botFallTest && s.falls >= 1, `falls ${s.falls}`);
+    check("falling off an island triggers the long fall and returns the player", climbStatus.botFallTest && climbStatus.falls >= 1, `falls ${climbStatus.falls}`);
     check("a tuft creature reacted to the player (fled from mining nearby)", creatureScare, creatureScare ? "saw one flee" : "none fled");
-    check("the autopilot reached the summit and the ending played", s.state === "Ending" && s.summit, `play time ${Math.round(s.playTime)} s, mined ${s.mined}, placed ${s.placed}`);
-    check("no rescue teleports were needed", s.botTeleports === 0, `${s.botTeleports} teleports`);
+    check("the autopilot reached the summit", reachedSummit, `play time ${Math.round(climbStatus.playTime)} s, mined ${climbStatus.mined}, placed ${climbStatus.placed}`);
+    check("the boss encounter played through to the ending", bossEnded && s.state === "Ending", `boss stage ${s.bossStage}, bot ${s.bossBot}`);
+    check("no rescue teleports were needed", climbStatus.botTeleports === 0, `${climbStatus.botTeleports} teleports`);
     report.gameFps = summarizeFps(fpsSamples);
     report.browserFps = summarizeFps(await h.rafSamples());
     check("holds 60 fps (game counter)", report.gameFps.p5 >= 55, `avg ${report.gameFps.avg}, 5th percentile ${report.gameFps.p5}, min ${report.gameFps.min}`);

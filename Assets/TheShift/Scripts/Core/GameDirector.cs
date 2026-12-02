@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using TheShift.Audio;
+using TheShift.Boss;
 using TheShift.Environment;
 using TheShift.Network;
 using TheShift.Player;
@@ -21,11 +22,13 @@ namespace TheShift
         Playing,
         Paused,
         Ending,
-        Exploring
+        Exploring,
+        Boss
     }
 
     /// <summary>
-    /// Builds the whole game in code and runs its flow: title, the climb, pause, and the summit ending.
+    /// Builds the whole game in code and runs its flow: title, the climb, pause, the boss encounter at the summit
+    /// (offline games), and the ending.
     /// </summary>
     public sealed class GameDirector : MonoBehaviour
     {
@@ -48,6 +51,13 @@ namespace TheShift
         public float AverageFps { get; private set; }
         public float WorstFrameMs { get; private set; }
         public bool AllowPointerPause { get; set; } = true;
+        /// <summary>Whether reaching the summit starts the boss encounter (offline only; a LAN world keeps the old ending).</summary>
+        public bool BossEnabled { get; set; } = true;
+        public BossEncounter Boss => _boss;
+        public FirstPersonHands Hands => _hands;
+        public Fader Fader => _fader;
+        public Canvas Canvas => _canvas;
+        public Beacon SummitBeacon => _beacon;
 
         private Camera _camera;
         private GameWorld _world;
@@ -71,6 +81,11 @@ namespace TheShift
         private DirectConnectScreen _directConnect;
         private LanDiscovery.Listener _lanListener;
         private PlayerTags _playerTags;
+        private BossEncounter _boss;
+        private bool _bossEnding;
+        private bool _movementBeforePause;
+        private bool _lookBeforePause;
+        private bool _interactionBeforePause;
 
         private readonly HashSet<string> _visited = new HashSet<string>();
         private readonly HashSet<string> _hintsShown = new HashSet<string>();
@@ -402,10 +417,14 @@ namespace TheShift
 
         private void Pause()
         {
-            if (State != GameState.Playing && State != GameState.Exploring)
+            if (State != GameState.Playing && State != GameState.Exploring && State != GameState.Boss)
             {
                 return;
             }
+            _boss?.OnPause();
+            _movementBeforePause = _player.MovementEnabled;
+            _lookBeforePause = _player.LookEnabled;
+            _interactionBeforePause = _interaction.InteractionEnabled;
             _stateBeforePause = State;
             _timeScaleBeforePause = Time.timeScale;
             // A LAN world keeps going for everyone else while one player has the menu open.
@@ -436,9 +455,11 @@ namespace TheShift
             State = _stateBeforePause;
             Time.timeScale = _timeScaleBeforePause;
             _pause.Hide();
-            _player.MovementEnabled = true;
-            _player.LookEnabled = true;
-            _interaction.InteractionEnabled = true;
+            // The boss encounter turns movement and looking off at times (riding the whale); restore what it had.
+            bool boss = State == GameState.Boss;
+            _player.MovementEnabled = !boss || _movementBeforePause;
+            _player.LookEnabled = !boss || _lookBeforePause;
+            _interaction.InteractionEnabled = !boss || _interactionBeforePause;
             _cycle.Running = State == GameState.Playing || IsOnline;
             LockCursor(true);
         }
@@ -622,6 +643,11 @@ namespace TheShift
         private void ReachSummit()
         {
             SummitReached = true;
+            if (BossEnabled && !IsOnline)
+            {
+                StartBoss();
+                return;
+            }
             State = GameState.Ending;
             _endingTime = 0f;
             _endingFrom = _camera.transform.position;
@@ -639,9 +665,61 @@ namespace TheShift
             Debug.Log($"[TheShift] Summit reached in {PlayTime:F1}s, mined {_interaction.BlocksMined}, placed {_interaction.BlocksPlaced}, falls {_fall.FallCount}");
         }
 
+        /// <summary>The summit is not the end: the sky whale arrives, and with it the Tenant.</summary>
+        private void StartBoss()
+        {
+            State = GameState.Boss;
+            _beacon.Flare();
+            AudioManager.Instance?.Play(SoundId.Summit, 0.9f, 0f);
+            // The climb's distant whale gives way to the great whale, seen up close.
+            _whale.gameObject.SetActive(false);
+            _boss = new GameObject("Boss encounter").AddComponent<BossEncounter>();
+            _boss.Initialise(this, _world.Layout.Beacon);
+            Debug.Log($"[TheShift] Summit reached in {PlayTime:F1}s, mined {_interaction.BlocksMined}, placed {_interaction.BlocksPlaced}, falls {_fall.FallCount}; the boss encounter begins");
+        }
+
+        /// <summary>The boss encounter's ending: shows the ending screen over its closing shot.</summary>
+        public void FinishBossEnding(string heading)
+        {
+            State = GameState.Ending;
+            _bossEnding = true;
+            _player.MovementEnabled = false;
+            _player.LookEnabled = false;
+            _interaction.InteractionEnabled = false;
+            _hands.gameObject.SetActive(false);
+            _hud.Visible = false;
+            AudioManager.Instance?.SetMusicVolume(0.4f);
+            _ending.SetHeading(heading);
+            _ending.SetStats(PlayTime, _interaction.Inventory.TotalGathered, _interaction.BlocksPlaced, _fall.FallCount);
+            _ending.Show();
+            LockCursor(false);
+            Debug.Log($"[TheShift] Boss encounter finished, falls {_fall.FallCount}");
+        }
+
+        /// <summary>Lets the boss encounter switch block mining and placing off while the player is on the whale.</summary>
+        public void SetBossInteraction(bool enabled)
+        {
+            _interaction.InteractionEnabled = enabled;
+        }
+
+        /// <summary>Frees the camera for a cutscene.</summary>
+        public void DetachCamera()
+        {
+            _camera.transform.SetParent(null, true);
+        }
+
+        /// <summary>Puts the camera back in the player's head.</summary>
+        public void AttachCamera()
+        {
+            _camera.transform.SetParent(_player.CameraRig, false);
+            _camera.transform.localPosition = Vector3.zero;
+            _camera.transform.localRotation = Quaternion.identity;
+        }
+
         private void KeepExploring()
         {
             _ending.Hide();
+            _bossEnding = false;
             State = GameState.Exploring;
             _camera.transform.SetParent(_player.CameraRig, false);
             _camera.transform.localPosition = Vector3.zero;
@@ -706,7 +784,13 @@ namespace TheShift
                     }
                     break;
                 case GameState.Ending:
-                    UpdateEnding(dt);
+                    if (!_bossEnding)
+                    {
+                        UpdateEnding(dt);
+                    }
+                    break;
+                case GameState.Boss:
+                    UpdateBoss();
                     break;
             }
             _pauseOpenedThisFrame = false;
@@ -725,29 +809,9 @@ namespace TheShift
             {
                 PlayTime += Time.deltaTime;
             }
-            var input = _player.Input;
-            if (input.PausePressed)
+            if (HandlePauseAndCursor(true))
             {
-                Pause();
-                _pauseOpenedThisFrame = true;
                 return;
-            }
-#if UNITY_WEBGL && !UNITY_EDITOR
-            // The browser drops pointer lock on Esc; once the lock has been held, losing it pauses the game.
-            if (Cursor.lockState == CursorLockMode.Locked)
-            {
-                _hadPointerLock = true;
-            }
-            else if (_hadPointerLock && AllowPointerPause && !input.Scripted && !_transitioning)
-            {
-                _hadPointerLock = false;
-                Pause();
-                return;
-            }
-#endif
-            if (!input.Scripted && Cursor.lockState != CursorLockMode.Locked && UnityEngine.InputSystem.Mouse.current != null && UnityEngine.InputSystem.Mouse.current.leftButton.wasPressedThisFrame)
-            {
-                LockCursor(true);
             }
 
             TrackIslands();
@@ -763,6 +827,43 @@ namespace TheShift
                     ReachSummit();
                 }
             }
+        }
+
+        /// <summary>Opens the menu on Esc (or a lost pointer lock in the browser) and relocks the cursor on a click.</summary>
+        private bool HandlePauseAndCursor(bool allowPause)
+        {
+            var input = _player.Input;
+            if (input.PausePressed && allowPause)
+            {
+                Pause();
+                _pauseOpenedThisFrame = true;
+                return true;
+            }
+#if UNITY_WEBGL && !UNITY_EDITOR
+            // The browser drops pointer lock on Esc; once the lock has been held, losing it pauses the game.
+            if (Cursor.lockState == CursorLockMode.Locked)
+            {
+                _hadPointerLock = true;
+            }
+            else if (_hadPointerLock && AllowPointerPause && allowPause && !input.Scripted && !_transitioning)
+            {
+                _hadPointerLock = false;
+                Pause();
+                return true;
+            }
+#endif
+            if (!input.Scripted && Cursor.lockState != CursorLockMode.Locked && UnityEngine.InputSystem.Mouse.current != null && UnityEngine.InputSystem.Mouse.current.leftButton.wasPressedThisFrame)
+            {
+                LockCursor(true);
+            }
+            return false;
+        }
+
+        private void UpdateBoss()
+        {
+            // The ending's time covers the climb and the encounter.
+            PlayTime += Time.deltaTime;
+            HandlePauseAndCursor(_boss == null || _boss.AllowPause);
         }
 
         private void TrackIslands()
@@ -902,7 +1003,7 @@ namespace TheShift
                 _fpsTimer = 0f;
                 _worstThisWindow = 0f;
                 // Hold the frame rate: lower the internal resolution a step if frames run long for a few seconds.
-                if (State == GameState.Playing || State == GameState.Exploring)
+                if (State == GameState.Playing || State == GameState.Exploring || State == GameState.Boss)
                 {
                     _lowFpsTime = AverageFps < 55f ? _lowFpsTime + 1f : 0f;
                     if (_lowFpsTime >= 3f && _urp != null && _urp.renderScale > 0.62f)

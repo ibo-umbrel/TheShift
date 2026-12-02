@@ -11,7 +11,7 @@ namespace TheShift.Testing
     /// <summary>
     /// Lets automated tests talk to the game. In the browser, JavaScript sends commands with
     /// SendMessage("PlaytestBridge", "Command", "...") and reads window.__shiftStatus. On desktop the same
-    /// commands come from the command line (-autoplay, -screenshots folder).
+    /// commands come from the command line (-autoplay, -screenshots folder, -bosstest [folder], -uncapped).
     /// </summary>
     public sealed class PlaytestBridge : MonoBehaviour
     {
@@ -65,10 +65,17 @@ namespace TheShift.Testing
             public int spot;
             public string spotName;
             public int errors;
+            public string bossStage;
+            public string bossPhase;
+            public float bossHealth;
+            public int bossLodgers;
+            public bool bossOnDeck;
+            public string bossBot;
         }
 
         private readonly Status _status = new Status();
         private PlaytestBot _bot;
+        private BossBot _bossBot;
         private float _timer;
         private int _errors;
         private int _spot = -1;
@@ -82,6 +89,7 @@ namespace TheShift.Testing
             _instance = this;
             gameObject.name = "PlaytestBridge";
             _bot = gameObject.AddComponent<PlaytestBot>();
+            _bossBot = gameObject.AddComponent<BossBot>();
             Application.logMessageReceived += OnLog;
         }
 
@@ -235,7 +243,8 @@ namespace TheShift.Testing
             int shotIndex = Array.IndexOf(args, "-screenshots");
             int scaleIndex = Array.IndexOf(args, "-timescale");
             int lanIndex = Array.IndexOf(args, "-lantest");
-            if (!autoplay && shotIndex < 0 && lanIndex < 0 && Array.IndexOf(args, "-presskit") < 0 && Array.IndexOf(args, "-coverkit") < 0)
+            int bossIndex = Array.IndexOf(args, "-bosstest");
+            if (!autoplay && shotIndex < 0 && lanIndex < 0 && bossIndex < 0 && Array.IndexOf(args, "-presskit") < 0 && Array.IndexOf(args, "-coverkit") < 0)
             {
                 yield break;
             }
@@ -246,6 +255,13 @@ namespace TheShift.Testing
                 yield return null;
             }
             yield return new WaitForSeconds(2f);
+            if (bossIndex >= 0)
+            {
+                string folder = bossIndex + 1 < args.Length && !args[bossIndex + 1].StartsWith("-") ? args[bossIndex + 1] : null;
+                yield return BossTest(director, folder, Array.IndexOf(args, "-uncapped") >= 0);
+                Application.Quit();
+                yield break;
+            }
             if (lanIndex >= 0 && lanIndex + 1 < args.Length)
             {
                 yield return LanTest(director, args[lanIndex + 1]);
@@ -302,6 +318,40 @@ namespace TheShift.Testing
             {
                 Application.Quit();
             }
+        }
+
+        /// <summary>
+        /// The boss encounter from the summit to the ending, played by the boss bot, with the frame rate measured
+        /// throughout. "-uncapped" turns vertical sync off so the measurement shows the headroom above 60.
+        /// </summary>
+        private IEnumerator BossTest(GameDirector director, string folder, bool uncapped)
+        {
+            director.AllowPointerPause = false;
+            director.BeginClimb();
+            while (director.State != GameState.Playing)
+            {
+                yield return null;
+            }
+            if (uncapped)
+            {
+                QualitySettings.vSyncCount = 0;
+                Application.targetFrameRate = -1;
+            }
+            yield return new WaitForSeconds(2f);
+            _bossBot.Begin(folder);
+            float t = 0f;
+            while (!_bossBot.Done && string.IsNullOrEmpty(_bossBot.Failure) && t < 900f)
+            {
+                t += Time.unscaledDeltaTime;
+                if (Mathf.FloorToInt(t) % 10 == 0 && Mathf.FloorToInt(t - Time.unscaledDeltaTime) % 10 != 0)
+                {
+                    var boss = director.Boss;
+                    Debug.Log($"[TheShift boss] t={t:F0}s bot={_bossBot.Phase} stage={(boss != null ? boss.CurrentStage.ToString() : "-")} phase={(boss != null ? boss.CurrentPhase.ToString() : "-")} health={(boss != null ? boss.Health : 0f):F0} fps={director.AverageFps:F1} worst={director.WorstFrameMs:F1}ms");
+                }
+                yield return null;
+            }
+            Debug.Log($"[TheShift boss] RESULT done={_bossBot.Done} failure=\"{_bossBot.Failure}\" falls={director.Fall.FallCount} errors={_errors} time={t:F0}s");
+            yield return new WaitForSeconds(3f);
         }
 
         /// <summary>The title scene from a little further back, for a store cover in a squarer frame.</summary>
@@ -503,6 +553,13 @@ namespace TheShift.Testing
             s.botDone = _bot.Done;
             s.botFallTest = _bot.FallTestPassed;
             s.botFailure = _bot.Failure;
+            var boss = d.Boss;
+            s.bossStage = boss != null ? boss.CurrentStage.ToString() : "";
+            s.bossPhase = boss != null ? boss.CurrentPhase.ToString() : "";
+            s.bossHealth = boss != null ? boss.Health : 0f;
+            s.bossLodgers = boss != null ? boss.LodgerCount : 0;
+            s.bossOnDeck = boss != null && boss.PlayerOnDeck;
+            s.bossBot = _bossBot.Phase;
             if (s.vertices == 0 && s.worldReady)
             {
                 s.vertices = d.World.CountMeshVertices();
@@ -560,6 +617,30 @@ namespace TheShift.Testing
                     break;
                 case "nopause":
                     d.AllowPointerPause = false;
+                    break;
+                case "boss":
+                    // Stand at the beacon: the summit check starts the encounter.
+                    Vector3 beacon = d.World.Layout.Beacon;
+                    d.Player.Teleport(new Vector3(beacon.x + 1.5f, Mathf.Floor(beacon.y) - 3f + 0.02f, beacon.z + 0.5f), 0f, 0f);
+                    break;
+                case "bossboard":
+                    d.Boss?.DebugBoard();
+                    break;
+                case "bossphase":
+                    d.Boss?.DebugPhase(int.Parse(parts[1], CultureInfo.InvariantCulture));
+                    break;
+                case "bosswin":
+                    d.Boss?.DebugWin();
+                    break;
+                case "bossbot":
+                    d.AllowPointerPause = false;
+                    _bossBot.Begin(null);
+                    break;
+                case "rideauto":
+                    if (d.Boss != null)
+                    {
+                        d.Boss.Ride.Autopilot = true;
+                    }
                     break;
             }
             Publish();

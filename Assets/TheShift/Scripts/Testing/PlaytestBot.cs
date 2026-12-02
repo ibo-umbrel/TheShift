@@ -103,7 +103,7 @@ namespace TheShift.Testing
                 WaypointIndex = i;
                 Phase = "route: " + route[i].Label;
                 yield return NavigateTo(route[i]);
-                if (_d.State == GameState.Ending)
+                if (_d.SummitReached)
                 {
                     break;
                 }
@@ -111,14 +111,14 @@ namespace TheShift.Testing
 
             Phase = "waiting for ending";
             float wait = 0f;
-            while (_d.State != GameState.Ending && wait < 6f)
+            while (!_d.SummitReached && wait < 6f)
             {
                 _in.Move = new Vector2(0, 0.3f);
                 wait += Time.deltaTime;
                 yield return null;
             }
             _in.ClearScripted();
-            if (_d.State == GameState.Ending)
+            if (_d.SummitReached)
             {
                 Phase = "summit reached";
                 Done = true;
@@ -158,7 +158,7 @@ namespace TheShift.Testing
             int failures = 0;
             while (_inter.Inventory.CountAll() < target && failures < 12)
             {
-                if (_d.State == GameState.Ending)
+                if (_d.SummitReached)
                 {
                     yield break;
                 }
@@ -352,7 +352,7 @@ namespace TheShift.Testing
             float gatherCooldown = 0f;
             while (true)
             {
-                if (_d.State == GameState.Ending)
+                if (_d.SummitReached)
                 {
                     yield break;
                 }

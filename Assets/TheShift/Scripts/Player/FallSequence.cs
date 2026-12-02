@@ -25,6 +25,12 @@ namespace TheShift.Player
         public event Action Started;
         public event Action Respawned;
 
+        /// <summary>
+        /// When set, decides where the player wakes after the whiteout instead of the last safe ground (the boss
+        /// fight puts the player back on the whale's back). Returns false to fall back to the usual respawn.
+        /// </summary>
+        public Func<bool> RespawnOverride { get; set; }
+
         private State _state;
         private float _timer;
         private float _startTime;
@@ -82,7 +88,8 @@ namespace TheShift.Player
             int y = Mathf.FloorToInt(feet.y);
             for (int k = 0; k < 90 && y - k >= 0; k++)
             {
-                if (_world.IsSolid(x, y - k, z))
+                // Moving ground the player can land on (the whale waiting at the summit) counts as well.
+                if (_world.IsSolid(x, y - k, z) || _player.ObstacleAt(x, y - k, z))
                 {
                     return false;
                 }
@@ -100,7 +107,8 @@ namespace TheShift.Player
             switch (_state)
             {
                 case State.Idle:
-                    if (_player.MovementEnabled && !_player.Grounded && !_player.InWater &&
+                    // On moving ground there is always something below; leaving it starts the fall (ForceBegin).
+                    if (_player.Frame == null && _player.MovementEnabled && !_player.Grounded && !_player.InWater &&
                         (_player.Position.y < GameConfig.FallSequenceHeight || (_player.Velocity.y < -9f && NothingBelow(_player.Position))))
                     {
                         Begin();
@@ -112,6 +120,15 @@ namespace TheShift.Player
                 case State.Recovering:
                     UpdateRecovering(dt);
                     break;
+            }
+        }
+
+        /// <summary>Starts the long fall now, for example after being thrown off the whale.</summary>
+        public void ForceBegin()
+        {
+            if (_state == State.Idle)
+            {
+                Begin();
             }
         }
 
@@ -167,7 +184,10 @@ namespace TheShift.Player
         {
             _state = State.Recovering;
             _timer = 0f;
-            _player.Teleport(SafeSpot(_respawn), _player.Yaw, -8f);
+            if (RespawnOverride == null || !RespawnOverride())
+            {
+                _player.Teleport(SafeSpot(_respawn), _player.Yaw, -8f);
+            }
             _player.PitchBias = 0f;
             _player.ExtraFov = 0f;
             _player.TerminalVelocity = GameConfig.TerminalVelocity;
