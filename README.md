@@ -154,4 +154,5 @@ whale passing; the icon is a tuft from the hanging garden.
 
 ## Release notes
 
-See [DEVLOG.md](DEVLOG.md) for what changed in versions 1.1.0 to 1.1.2 and the full development log of version 1.0.0.
+See [CHANGELOG.md](CHANGELOG.md) for what changed in each version, and [DEVLOG.md](DEVLOG.md) for how version 1.0.0
+was designed, built and tested.

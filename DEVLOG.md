@@ -1,70 +1,14 @@
 # The Shift: development log
 
-A first-person voxel climbing game about a world of floating sky islands at sunset. Built in one day,
-1 December 2026, with Unity 6 (6000.6.2f1, URP) and Blender 5.2. Every texture, sound, model, font and interface
-element is made in code or in a Blender script; the game has no imported art or audio.
+How version 1.0.0 of The Shift was designed, built and tested. The Shift is a first-person voxel climbing game about
+a world of floating sky islands at sunset, made with Unity 6 (6000.6.2f1, URP) and Blender 5.2. Every texture, sound,
+model, font and interface element is made in code or in a Blender script; the game has no imported art or audio.
 
-Version 1.0.0 shipped for the web (WebGL) and Windows. Version 1.1.0 (2 December 2026) adds LAN multiplayer, a
-torch and a calmer sound mix; 1.1.1 is the first release of those changes with downloads. Version 1.1.2 adds a
-Linux version.
-
-## Version 1.1.2
-
-- **Linux version.** Releases now include a 64-bit Linux build, with the same game and LAN multiplayer as Windows,
-  so Windows and Linux players can join each other's worlds.
-- Release downloads no longer include Unity's Burst debug folder, which is not meant to be shipped.
-
-## Version 1.1.1
-
-The same game as 1.1.0. The automated release builds ran out of disk space while downloading the Unity editor image,
-so 1.1.0 was never published; the workflow now frees about 30 GB on the build machine first.
-
-## Version 1.1.0
-
-**New**
-
-- **LAN multiplayer (Windows).** Up to five players on one local network climb the same world, like Minecraft's
-  "Open to LAN". The host opens the world from the pause menu; others pick it from **Join a LAN game** on the title
-  screen, or type its address in **Direct connect** (`192.168.1.20:47820`, port optional). Block edits, the time of
-  day and the sky whale stay in step, late arrivals receive every edit made so far, and other climbers appear as
-  blocky figures in their own colour with name tags and lit torches. TCP port 47820 (next free up to 47829), UDP
-  47821 for discovery; no extra packages, only .NET sockets.
-- **Torch.** F lights a torch in the left hand: warm, flickering light about 13 m around the player. The voxel,
-  model and water shaders gained a small torch-light array, so every player's torch lights the world.
-- **Run with Ctrl** on Windows (double-tap W still works; the web build keeps double-tap only, since Ctrl+W closes
-  the browser tab).
-
-**Sound**
-
-- Quieter overall, with separate levels for effects, ambience and music.
-- A calm, slowly breathing drone under the world, and new wind: noise through a steep low-pass whose tone rises with
-  slow, uneven gusts. Nothing above 2 kHz, so it no longer sounds like static.
-- The whale sings a new song with a voice-like timbre and rising cries in the range small speakers can play, and it
-  carries across the whole sky instead of fading out at 520 m.
-- Sounds no longer drop out: 64 voices instead of 32, the ambience, music and whale outrank effects, silent loops
-  release their voice, and effects take a free or nearly finished slot instead of cutting off the next one in turn.
-
-**Tools**
-
-- `-lantest host` and `-lantest join` / `-lantest direct` run an automated two-player LAN check on Windows.
-- **The Shift > Export sounds** writes every synthesised sound to WAV.
-
-## Timeline
-
-| Time (UTC+5) | Work |
-| --- | --- |
-| 18:20 | Read the brief, `QUALITY.md` and the ten concept paintings. Chose an all-code architecture in Unity. |
-| 18:30 to 19:15 | Wrote the voxel engine, island generator, shaders, player, audio synthesis, interface and test bridge. |
-| 19:15 | First compile in batch mode: no errors. First Windows build: black screen (see problems below). |
-| 19:20 to 20:15 | Screenshot tours, look development, and a scripted autopilot that plays the whole climb. |
-| 20:15 | First complete run in headless Chromium: summit reached, ending played, all checks green. |
-| 20:20 to 21:15 | Playtest feedback: broken whale model, inverted vertical mouse. Gameplay review against `QUALITY.md`. |
-| 21:55 | Block selection outline misaligned with blocks: fixed. |
-| 22:05 to 22:45 | Press renders, app icon, store cover, README, GitHub Actions, version 1.0.0 release. |
+For what changed in each release, see [CHANGELOG.md](CHANGELOG.md).
 
 ## Design
 
-The brief asked for a climb from a small low island to the highest island in the sky, taking a newcomer five to
+The goal was a climb from a small low island to the highest island in the sky, taking a newcomer five to
 ten minutes, with a sky whale, a creature that reacts, a sunset turning into night, and a fall that goes
 wonderfully wrong. The concept art set the palette: golden backlight, warm strata, violet shadows, a sea of clouds.
 
@@ -144,7 +88,8 @@ Found by screenshot tours, the autopilot, the browser playtest and playtest feed
 - **The whale path clipped islands.** A new editor check measures clearance along the real generated world; the
   paths now keep at least 17 m from every block.
 - **Vertical mouse look was inverted.** A sign error; the browser test now checks that moving the mouse up looks up.
-- **Ctrl to run closed the browser tab** (Ctrl+W). Running is now a double-tap of W.
+- **Ctrl to run closed the browser tab** (Ctrl+W). Running became a double-tap of W; version 1.1.0 brought Ctrl
+  back on Windows only.
 - **Model colours looked bleached.** Vertex colours are sRGB but the project renders in linear space; the model
   shader now converts them.
 - **Debris chips rendered black.** Mesh particles were not receiving the particle colour; debris is now spinning

@@ -1,7 +1,7 @@
 name: Build and release
 
 # Pushing a version tag (v1.0.0) builds the Windows, Linux and web versions with Unity and publishes them, with the
-# devlog, as a GitHub release. Unity builds need a licence, so they run only when these repository secrets are
+# matching CHANGELOG.md section as the notes, as a GitHub release. Unity builds need a licence, so they run only when these repository secrets are
 # set: UNITY_LICENSE (contents of the .ulf file), UNITY_EMAIL and UNITY_PASSWORD. The checks job always runs.
 
 on:
@@ -105,11 +105,21 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           merge-multiple: true
+      - name: Release notes from the changelog
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v heading="## Version $version" '
+            $0 == heading || index($0, heading " ") == 1 { found = 1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > release-notes.md
+          if ! grep -q '[^[:space:]]' release-notes.md; then
+            echo "::error::CHANGELOG.md has no section for version $version"
+            exit 1
+          fi
       - uses: softprops/action-gh-release@v2
         with:
           name: The Shift ${{ github.ref_name }}
-          body_path: DEVLOG.md
-          files: |
-            The-Shift-*.zip
-            DEVLOG.md
+          body_path: release-notes.md
+          files: The-Shift-*.zip
           fail_on_unmatched_files: true
