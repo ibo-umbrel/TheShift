@@ -260,6 +260,10 @@ namespace TheShift.Player
             {
                 _hands.FallPose = 0f;
             }
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.FallIntensity = 0f;
+            }
         }
     }
 }

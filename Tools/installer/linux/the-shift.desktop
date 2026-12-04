@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=The Shift
+Comment=A voxel climb across floating sky islands at sunset
+Exec=the-shift
+Icon=the-shift
+Terminal=false
+Categories=Game;AdventureGame;
+Keywords=voxel;climb;islands;sky;
+StartupWMClass=TheShift.x86_64

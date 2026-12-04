@@ -83,6 +83,8 @@ namespace TheShift
         private PlayerTags _playerTags;
         private BossEncounter _boss;
         private bool _bossEnding;
+        private bool _summitCutscene;
+        private static readonly Color SummitFadeColor = new Color(1f, 0.93f, 0.86f);
         private bool _movementBeforePause;
         private bool _lookBeforePause;
         private bool _interactionBeforePause;
@@ -623,6 +625,7 @@ namespace TheShift
             }
             _reloading = true;
             LockCursor(false);
+            _fall?.ResetState();
             if (State == GameState.Paused)
             {
                 Time.timeScale = _timeScaleBeforePause;
@@ -643,11 +646,8 @@ namespace TheShift
         private void ReachSummit()
         {
             SummitReached = true;
-            if (BossEnabled && !IsOnline)
-            {
-                StartBoss();
-                return;
-            }
+            // Offline, the summit shot leads into the boss encounter instead of the ending screen.
+            _summitCutscene = BossEnabled && !IsOnline;
             State = GameState.Ending;
             _endingTime = 0f;
             _endingFrom = _camera.transform.position;
@@ -660,17 +660,39 @@ namespace TheShift
             _camera.transform.SetParent(null, true);
             AudioManager.Instance?.Play(SoundId.Summit, 0.9f, 0f);
             AudioManager.Instance?.SetMusicVolume(0.4f);
+            if (_summitCutscene)
+            {
+                return;
+            }
             _ending.SetStats(PlayTime, _interaction.Inventory.TotalGathered, _interaction.BlocksPlaced, _fall.FallCount);
             LockCursor(false);
             Debug.Log($"[TheShift] Summit reached in {PlayTime:F1}s, mined {_interaction.BlocksMined}, placed {_interaction.BlocksPlaced}, falls {_fall.FallCount}");
+        }
+
+        /// <summary>Puts the player back in control after the summit shot and starts the boss encounter.</summary>
+        private void EndSummitCutscene()
+        {
+            _summitCutscene = false;
+            AttachCamera();
+            _player.MovementEnabled = true;
+            _player.LookEnabled = true;
+            _interaction.InteractionEnabled = true;
+            _hands.gameObject.SetActive(true);
+            _hud.Visible = true;
+            AudioManager.Instance?.SetMusicVolume(1f);
+            if (PostFx.Instance != null)
+            {
+                PostFx.Instance.EndingAmount = 0f;
+            }
+            LockCursor(true);
+            _fader.To(0f, 1.2f, SummitFadeColor);
+            StartBoss();
         }
 
         /// <summary>The summit is not the end: the sky whale arrives, and with it the Tenant.</summary>
         private void StartBoss()
         {
             State = GameState.Boss;
-            _beacon.Flare();
-            AudioManager.Instance?.Play(SoundId.Summit, 0.9f, 0f);
             // The climb's distant whale gives way to the great whale, seen up close.
             _whale.gameObject.SetActive(false);
             _boss = new GameObject("Boss encounter").AddComponent<BossEncounter>();
@@ -981,6 +1003,18 @@ namespace TheShift
             if (PostFx.Instance != null)
             {
                 PostFx.Instance.EndingAmount = Mathf.Clamp01(1f - (_endingTime - 1f) / 5f) * 0.8f;
+            }
+            if (_summitCutscene)
+            {
+                if (_endingTime > GameConfig.SummitCutsceneDuration - 0.5f)
+                {
+                    _fader.To(1f, 2.5f, SummitFadeColor);
+                }
+                if (_endingTime > GameConfig.SummitCutsceneDuration && _fader.Alpha > 0.98f)
+                {
+                    EndSummitCutscene();
+                }
+                return;
             }
             if (_endingTime > 3f && !_ending.Shown)
             {

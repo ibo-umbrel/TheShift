@@ -2,7 +2,15 @@
 
 All notable changes to The Shift. The newest version is at the top.
 
-## Unreleased
+## Version 1.2.0 (4 December 2026)
+
+**New: installers**
+
+- **Windows installer.** `The-Shift-1.2.0-Windows-Setup.exe` installs the game for your user (no administrator
+  rights needed), adds Start menu and desktop shortcuts, and uninstalls from Settings like any other program.
+- **Linux AppImage and .deb.** The AppImage is a single file that runs on any distribution without installing; the
+  .deb installs the game to `/opt/the-shift` with a menu entry and a `the-shift` command on Debian and Ubuntu.
+- The zips are still there for every platform.
 
 **New: the summit is not the end (single player)**
 
@@ -25,6 +33,14 @@ All notable changes to The Shift. The newest version is at the top.
 - Boss music: a D minor piece that gains a layer each phase, and a D major theme for the flight. Every model,
   sound and note is made by the project's own tools (Blender script and the code synthesiser).
 - A LAN world keeps the old summit ending, since the fight is built for one player.
+
+**Fixes and changes**
+
+- The camera's slow circle around the summit's beacon plays again when you reach the summit, before the whale
+  arrives.
+- Returning to the title screen in the middle of a fall clears the white fade and the falling wind, so they no
+  longer carry over.
+- The whole sound mix is 20% quieter.
 
 **Testing**
 

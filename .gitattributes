@@ -169,3 +169,8 @@ Packages/packages-lock.json linguist-generated
 
 # Exceptions for .asset files such as lightning pre-baking
 LightingData.asset     binary
+
+# Installer scripts run on Linux (CI and WSL), so they keep LF line endings.
+Tools/installer/**/*.sh text eol=lf
+Tools/installer/linux/AppRun text eol=lf
+Tools/installer/linux/*.desktop text eol=lf

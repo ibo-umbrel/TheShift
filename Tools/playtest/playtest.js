@@ -164,6 +164,11 @@ const TIMEOUT_MINUTES = Number(process.env.PLAYTEST_MINUTES || 16);
       }
     }
     s = await h.status();
+    // The summit shot plays (as the Ending state) before the boss encounter takes over.
+    if (s.summit && s.state === "Ending") {
+      report.screenshots.push(await h.shot("summit-cutscene"));
+      s = await h.waitFor((st) => st.state !== "Ending", 15000, "the summit cutscene to hand over to the boss encounter").catch(() => s);
+    }
     const reachedSummit = s.summit;
     const climbStatus = s;
 

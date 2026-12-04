@@ -1,0 +1,4 @@
+#!/bin/sh
+# Entry point of the AppImage: runs the game from inside the mounted image.
+HERE="$(dirname "$(readlink -f "$0")")"
+exec "$HERE/usr/lib/the-shift/TheShift.x86_64" "$@"

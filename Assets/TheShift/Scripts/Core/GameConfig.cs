@@ -54,9 +54,11 @@ namespace TheShift
         public const float BlockLightRadius = 7.5f;
 
         public const float SummitReachRadius = 3.2f;
+        // How long the camera circles the summit's beacon before the boss encounter takes over.
+        public const float SummitCutsceneDuration = 6f;
 
         // Audio mix. Master scales everything; the others scale their group on top of it.
-        public const float MasterVolume = 0.7f;
+        public const float MasterVolume = 0.56f;
         public const float SfxVolume = 0.7f;
         public const float AmbienceVolume = 0.8f;
         public const float MusicVolume = 0.75f;

@@ -20,7 +20,7 @@ namespace TheShift.EditorTools
         private const string RpAssetPath = "Assets/Settings/PC_RPAsset.asset";
         private const string RendererPath = "Assets/Settings/PC_Renderer.asset";
         private const string IconPath = "Assets/TheShift/Art/Icon.png";
-        public const string Version = "1.1.2";
+        public const string Version = "1.2.0";
 
         [MenuItem("The Shift/Set up project")]
         public static void Run()

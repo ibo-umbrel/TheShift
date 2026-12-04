@@ -1,6 +1,7 @@
 name: Build and release
 
-# Pushing a version tag (v1.0.0) builds the Windows, Linux and web versions with Unity and publishes them, with the
+# Pushing a version tag (v1.0.0) builds the Windows, Linux and web versions with Unity and publishes them (zips, plus a
+# Windows installer and a Linux AppImage and .deb, made by Tools/installer/package.sh), with the
 # matching CHANGELOG.md section as the notes, as a GitHub release. Unity builds need a licence, so they run only when these repository secrets are
 # set: UNITY_LICENSE (contents of the .ulf file), UNITY_EMAIL and UNITY_PASSWORD. The checks job always runs.
 
@@ -27,6 +28,8 @@ jobs:
           node-version: 22
       - name: Playtest scripts parse
         run: for f in Tools/playtest/*.js; do node --check "$f"; done
+      - name: Installer packaging script parses
+        run: bash -n Tools/installer/package.sh
       - name: Blender model script compiles
         run: python3 -m py_compile Tools/blender/make_models.py
       - name: Unity licence available?
@@ -83,17 +86,29 @@ jobs:
         with:
           targetPlatform: ${{ matrix.target }}
           buildMethod: ${{ matrix.method }}
+      - name: Install the Windows installer tools
+        if: matrix.name == 'Windows'
+        run: sudo apt-get update && sudo apt-get install -y nsis
+      - name: Install the Linux package tools
+        if: matrix.name == 'Linux'
+        run: |
+          sudo curl -fsSL -o /usr/local/bin/appimagetool             https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
+          sudo chmod +x /usr/local/bin/appimagetool
+      # Zips for every platform, plus a Setup.exe for Windows and an AppImage and a .deb for Linux.
       - name: Package
         run: |
           version="${GITHUB_REF_NAME#v}"
           [ "$GITHUB_REF_TYPE" = "tag" ] || version="dev"
           sudo chown -R "$USER" "${{ matrix.folder }}"
-          rm -rf "${{ matrix.folder }}"/*_BurstDebugInformation_DoNotShip "${{ matrix.folder }}"/*_ButDontShipItWithYourGame
-          (cd "${{ matrix.folder }}" && zip -qr "$GITHUB_WORKSPACE/The-Shift-$version-${{ matrix.name }}.zip" .)
+          OUT_DIR="$GITHUB_WORKSPACE" bash Tools/installer/package.sh "$version" "${{ matrix.name }}"
       - uses: actions/upload-artifact@v4
         with:
           name: The-Shift-${{ matrix.name }}
-          path: The-Shift-*.zip
+          path: |
+            The-Shift-*.zip
+            The-Shift-*.exe
+            The-Shift-*.AppImage
+            The-Shift-*.deb
 
   release:
     name: Publish release
@@ -121,5 +136,9 @@ jobs:
         with:
           name: The Shift ${{ github.ref_name }}
           body_path: release-notes.md
-          files: The-Shift-*.zip
+          files: |
+            The-Shift-*.zip
+            The-Shift-*.exe
+            The-Shift-*.AppImage
+            The-Shift-*.deb
           fail_on_unmatched_files: true

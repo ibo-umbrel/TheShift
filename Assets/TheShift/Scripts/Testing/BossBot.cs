@@ -79,7 +79,7 @@ namespace TheShift.Testing
             Vector3 beacon = _d.World.Layout.Beacon;
             _p.Teleport(new Vector3(beacon.x + 1.5f, Mathf.Floor(beacon.y) - 3f + 0.02f, beacon.z + 0.5f), 0f, 0f);
             float wait = 0f;
-            while (_d.Boss == null && wait < 5f)
+            while (_d.Boss == null && wait < 5f + GameConfig.SummitCutsceneDuration + 2f)
             {
                 wait += Time.unscaledDeltaTime;
                 yield return null;
