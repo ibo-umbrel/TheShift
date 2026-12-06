@@ -11,7 +11,7 @@
 | Version | 1.2.0 |
 | Platforms | Web browser (WebGL 2), Windows 10/11 (64-bit), Linux (64-bit) |
 | Genre | Exploration, building, climbing |
-| Play time | About 5 to 10 minutes for a first climb |
+| Play time | Two levels: about 5 to 10 minutes for a first climb of level 1, about 15 to 20 for level 2 |
 | Players | Single player, or up to 5 together over LAN (Windows and Linux) |
 | Input | Mouse and keyboard |
 | Engine | Unity 6, every texture, sound and model made in code and Blender |
@@ -32,6 +32,11 @@ Mine the islands for blocks, then build your way up: bridges across the gaps, st
 plank bridge with broken stretches, climb past a two-tier waterfall pouring into the clouds, find the lantern-lit
 cave that spirals up through Skyglass Hollow, hop the drift stones to the hanging garden, and rebuild the collapsed
 stair to the summit.
+
+Then take on level 2, a longer climb across more islands: hop a row of sea stacks, cross a causeway with three
+broken stretches, wind up the Deepglass spire, follow six drift stones and four basalt fingers to a broken
+aqueduct, and climb past the bell ruins up the longest broken stair yet. Start either level from the title screen,
+or go on to level 2 from level 1's summit.
 
 Watch your step. Falling off an island is a long way down.
 
@@ -151,6 +156,9 @@ Up to five players on the same local network can climb one world together, much 
 3. If the world does not show up (a firewall blocking discovery, another subnet, a VPN), choose **Direct connect**
    and type the address the host sees in the top-left corner, such as `192.168.1.20:47820`. The port is optional
    and defaults to 47820. The last address is remembered.
+
+The list shows which level each world is on. Picking a world on the other level switches your game to that level
+first and then joins.
 
 Everyone shares the same islands: blocks mined or placed by anyone appear for all, and the sunset and the sky whale
 stay in step. Players who join later see every change made so far. Each player keeps their own pockets, and the menu

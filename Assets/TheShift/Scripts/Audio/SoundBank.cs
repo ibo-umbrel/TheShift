@@ -14,17 +14,14 @@ namespace TheShift.Audio
         WhaleCall, CreatureChirp, CreatureHop,
         WindLoop, WaterfallLoop, CricketsLoop, FallWindLoop, Bird,
         Whoosh, Summit, Pluck, Pad, Bell,
-        AmbientBed, TorchOn, TorchOff, TorchLoop,
-        TenantVoice, TenantRoar, TenantScreech, TenantHurt, TentacleSlam, FleshHit, ChitinClank, EyeBurst,
-        BeamCharge, BeamFire, Spit, Splat, LodgerChitter, LodgerBurst, SacBurst, WhaleGroan, Rumble, Dissolve,
-        BossBoom, BossClack, BossBass, BossStab, BossChoir
+        AmbientBed, TorchOn, TorchOff, TorchLoop
     }
 
     /// <summary>
     /// Every sound in the game, synthesised in code at startup (noise, filters, oscillators and a small reverb).
     /// On the web build these clips are played through the browser's Web Audio API by Unity's audio backend.
     /// </summary>
-    public static partial class SoundBank
+    public static class SoundBank
     {
         public const int Rate = 44100;
         private static readonly Dictionary<SoundId, AudioClip[]> Clips = new Dictionary<SoundId, AudioClip[]>();
@@ -102,7 +99,6 @@ namespace TheShift.Audio
             Add(SoundId.TorchOn, 1, i => TorchIgnite(0.45f));
             Add(SoundId.TorchOff, 1, i => Whoosh(0.35f));
             Add(SoundId.TorchLoop, 1, i => TorchCrackle(5f));
-            BuildBoss();
             Ready = true;
         }
 
@@ -135,12 +131,34 @@ namespace TheShift.Audio
             for (int i = 0; i < variants; i++)
             {
                 float[] data = make(i);
+                RemoveNonFinite(data, id, i);
                 var clip = AudioClip.Create($"{id}_{i}", data.Length, 1, Rate, false);
                 clip.SetData(data, 0);
                 clip.hideFlags = HideFlags.DontUnloadUnusedAsset;
                 clips[i] = clip;
             }
             Clips[id] = clips;
+        }
+
+        /// <summary>
+        /// A single NaN or infinite sample makes Unity's whole mix NaN, silencing every sound while the clip plays.
+        /// Report it as an error (the playtests fail on errors) and play silence in its place.
+        /// </summary>
+        private static void RemoveNonFinite(float[] data, SoundId id, int variant)
+        {
+            int bad = 0;
+            for (int i = 0; i < data.Length; i++)
+            {
+                if (float.IsNaN(data[i]) || float.IsInfinity(data[i]))
+                {
+                    data[i] = 0f;
+                    bad++;
+                }
+            }
+            if (bad > 0)
+            {
+                Debug.LogError($"[TheShift] Sound {id} variant {variant} had {bad} samples that were not numbers; they were silenced.");
+            }
         }
 
         // ---------------------------------------------------------------- building blocks
@@ -522,7 +540,9 @@ namespace TheShift.Audio
                 formantHigh.Process(source, unit.Cry ? 1800f : 1050f, 0.3f, out float vowelHigh);
                 breathFilter.Process(Rand(), freq * 3f + 400f, 0.4f, out float breath);
 
-                float env = Mathf.Sin(Mathf.PI * u);
+                // At the phrase's last sample u can round to exactly 1, where Sin(PI) comes out a hair below zero;
+                // a fractional power of a negative number is NaN, and one NaN sample turned the whole call into NaN.
+                float env = Mathf.Max(0f, Mathf.Sin(Mathf.PI * u));
                 env = Mathf.Pow(env, unit.Cry ? 0.9f : 0.6f);
                 float voice;
                 if (unit.Cry)

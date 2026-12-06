@@ -87,9 +87,7 @@ def build_object(name, voxels, all_occupied, origin, scale, parent=None):
                 shade = 0.78
             for loop, c in zip(face.loops, corners):
                 a = ao_factor(all_occupied, (x, y, z), normal, c)
-                # An optional fourth component is emission strength (the model shader reads it from alpha).
-                alpha = col[3] if len(col) > 3 else 1.0
-                loop[color_layer] = (col[0] * a * shade, col[1] * a * shade, col[2] * a * shade, alpha)
+                loop[color_layer] = (col[0] * a * shade, col[1] * a * shade, col[2] * a * shade, 1.0)
     bm.normal_update()
     bm.to_mesh(mesh)
     bm.free()
@@ -436,8 +434,7 @@ def build_pickaxe():
     export(os.path.join(OUT, "Pickaxe.fbx"), list(bpy.context.scene.objects))
 
 
-if __name__ == "__main__":
-    build_whale()
-    build_tuft()
-    build_pickaxe()
-    print("ALL_MODELS_OK")
+build_whale()
+build_tuft()
+build_pickaxe()
+print("ALL_MODELS_OK")

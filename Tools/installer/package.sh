@@ -169,8 +169,8 @@ Depends: libc6 (>= 2.27), libgcc-s1, libgl1, libcairo2, libdbus-1-3, libglib2.0-
 Recommends: libx11-6, libxcursor1, libxrandr2, libxi6, libasound2t64 | libasound2 | libpulse0
 Description: $SUMMARY
  Mine the floating islands for blocks, build bridges and stairs across the
- gaps, and climb to the column of light on the summit, where a sick sky whale
- and the creature riding it are waiting.
+ gaps, and climb to the column of light on the summit. Two levels: a short
+ first climb, then a longer one across more islands.
 EOF
     local debname="The-Shift-$VERSION-Linux-amd64.deb"
     rm -f "$OUT_DIR/$debname"

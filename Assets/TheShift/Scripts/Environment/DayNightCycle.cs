@@ -91,7 +91,7 @@ namespace TheShift.Environment
         {
             if (Running)
             {
-                TimeOfDay = Mathf.Min(1f, TimeOfDay + Time.deltaTime / GameConfig.DayLengthSeconds);
+                TimeOfDay = Mathf.Min(1f, TimeOfDay + Time.deltaTime / Levels.DayLengthSeconds);
             }
             Apply();
         }

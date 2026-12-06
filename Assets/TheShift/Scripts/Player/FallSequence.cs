@@ -6,8 +6,9 @@ using UnityEngine;
 namespace TheShift.Player
 {
     /// <summary>
-    /// Falling off an island: the view tips up toward the island shrinking overhead, the wind roars, arms flail,
-    /// air streaks past, the clouds swallow everything in white, and the player wakes back on solid ground.
+    /// Falling off an island: once the player drops past the fall line the view tips up toward the islands shrinking
+    /// overhead, the wind roars, arms flail, air streaks past, the clouds swallow everything in white, and the player
+    /// wakes back at the beginning of the first island.
     /// </summary>
     public sealed class FallSequence : MonoBehaviour
     {
@@ -25,17 +26,9 @@ namespace TheShift.Player
         public event Action Started;
         public event Action Respawned;
 
-        /// <summary>
-        /// When set, decides where the player wakes after the whiteout instead of the last safe ground (the boss
-        /// fight puts the player back on the whale's back). Returns false to fall back to the usual respawn.
-        /// </summary>
-        public Func<bool> RespawnOverride { get; set; }
-
         private State _state;
         private float _timer;
-        private float _startTime;
         private float _whiteout;
-        private Vector3 _respawn;
         private PlayerController _player;
         private FirstPersonHands _hands;
         private GameWorld _world;
@@ -81,22 +74,6 @@ namespace TheShift.Player
             emission.rateOverTime = 140f * amount;
         }
 
-        private bool NothingBelow(Vector3 feet)
-        {
-            int x = Mathf.FloorToInt(feet.x);
-            int z = Mathf.FloorToInt(feet.z);
-            int y = Mathf.FloorToInt(feet.y);
-            for (int k = 0; k < 90 && y - k >= 0; k++)
-            {
-                // Moving ground the player can land on (the whale waiting at the summit) counts as well.
-                if (_world.IsSolid(x, y - k, z) || _player.ObstacleAt(x, y - k, z))
-                {
-                    return false;
-                }
-            }
-            return true;
-        }
-
         private void Update()
         {
             if (_player == null || _world == null || !_world.Ready)
@@ -107,9 +84,9 @@ namespace TheShift.Player
             switch (_state)
             {
                 case State.Idle:
-                    // On moving ground there is always something below; leaving it starts the fall (ForceBegin).
-                    if (_player.Frame == null && _player.MovementEnabled && !_player.Grounded && !_player.InWater &&
-                        (_player.Position.y < GameConfig.FallSequenceHeight || (_player.Velocity.y < -9f && NothingBelow(_player.Position))))
+                    // Only crossing the fall line is a fall. Above it a drop may always end on a block, however high
+                    // it is, so the player's own ground contact decides it there.
+                    if (_player.MovementEnabled && _player.Position.y < GameConfig.FallLineY)
                     {
                         Begin();
                     }
@@ -123,25 +100,12 @@ namespace TheShift.Player
             }
         }
 
-        /// <summary>Starts the long fall now, for example after being thrown off the whale.</summary>
-        public void ForceBegin()
-        {
-            if (_state == State.Idle)
-            {
-                Begin();
-            }
-        }
-
         private void Begin()
         {
             _state = State.Falling;
             _timer = 0f;
-            _startTime = Time.time;
             _whiteout = 0f;
             FallCount++;
-            IslandSpec island = _world.Layout.IslandAt(_player.Position);
-            Vector3 fallback = island != null ? island.Checkpoint : _world.Layout.Spawn;
-            _respawn = _player.SafeRespawnPoint(_startTime, fallback);
             _player.TerminalVelocity = 34f;
             AudioManager.Instance?.Play(SoundId.Whoosh, 0.5f, 0.05f, 0.8f);
             Started?.Invoke();
@@ -184,13 +148,9 @@ namespace TheShift.Player
         {
             _state = State.Recovering;
             _timer = 0f;
-            if (RespawnOverride == null || !RespawnOverride())
-            {
-                _player.Teleport(SafeSpot(_respawn), _player.Yaw, -8f);
-            }
-            _player.PitchBias = 0f;
-            _player.ExtraFov = 0f;
-            _player.TerminalVelocity = GameConfig.TerminalVelocity;
+            // Every fall starts the climb again at the beginning of the first island, facing the way the climb began.
+            WorldLayout layout = _world.Layout;
+            _player.ResetTo(ClearOfBlocks(layout.Spawn), layout.SpawnYaw, -6f);
             _player.MovementEnabled = false;
             _hands.FallPose = 0f;
             SetStreaks(0f);
@@ -199,24 +159,12 @@ namespace TheShift.Player
             Respawned?.Invoke();
         }
 
-        /// <summary>
-        /// The remembered ground may have changed since (a block placed there, or the floor mined away):
-        /// rise out of any block, and fall back to the island's checkpoint if there is no floor.
-        /// </summary>
-        private Vector3 SafeSpot(Vector3 point)
+        /// <summary>The player may have built on the start since: rise out of any block placed there.</summary>
+        private Vector3 ClearOfBlocks(Vector3 point)
         {
             for (int k = 0; k < 6 && _player.Collides(point); k++)
             {
                 point.y = Mathf.Floor(point.y) + 1.02f;
-            }
-            if (_player.Collides(point) || !_player.HasGroundUnder(point))
-            {
-                IslandSpec island = _world.Layout.IslandAt(point);
-                point = island != null ? island.Checkpoint : _world.Layout.Spawn;
-                for (int k = 0; k < 6 && _player.Collides(point); k++)
-                {
-                    point.y = Mathf.Floor(point.y) + 1.02f;
-                }
             }
             return point;
         }

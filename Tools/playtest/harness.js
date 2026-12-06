@@ -21,7 +21,8 @@ function findChromium() {
   return candidates.find((c) => fs.existsSync(c));
 }
 
-async function launch({ port = 8765, width = 1920, height = 1080 } = {}) {
+// PLAYTEST_PORT picks another port when 8765 is taken or reserved by Windows.
+async function launch({ port = Number(process.env.PLAYTEST_PORT || 8765), width = 1920, height = 1080 } = {}) {
   fs.mkdirSync(OUTPUT, { recursive: true });
   const server = createServer();
   await new Promise((resolve) => server.listen(port, resolve));

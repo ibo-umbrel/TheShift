@@ -17,8 +17,10 @@ namespace TheShift
         // The sea of clouds far below the islands.
         public const float CloudSeaHeight = -46f;
 
-        // Day: golden sunset to starry night over this many seconds of play.
+        // Day: golden sunset to starry night over this many seconds of play. Level 2 is a longer climb, so its
+        // evening lasts about as long as a first climb of it does.
         public const float DayLengthSeconds = 420f;
+        public const float Level2DayLengthSeconds = 1080f;
         public const float TitleTimeOfDay = 0.03f;
 
         // Player movement.
@@ -43,8 +45,11 @@ namespace TheShift
         public const int MaxStack = 99;
         public const int HotbarSlots = 9;
 
-        // Falling: below this height the long fall into the clouds begins.
-        public const float FallSequenceHeight = 2f;
+        // Falling: the fall line, like the void in a block game. A fall is only detected once the player's feet drop
+        // below it. Blocks exist only inside the world volume (y 0 and up): generation and placing both stay inside it
+        // in every level, so no island or placed block can ever reach this line, and any high drop onto a block lands
+        // normally.
+        public const float FallLineY = -4f;
         public const float FallRespawnHeight = -70f;
 
         // Rendering.
@@ -54,8 +59,6 @@ namespace TheShift
         public const float BlockLightRadius = 7.5f;
 
         public const float SummitReachRadius = 3.2f;
-        // How long the camera circles the summit's beacon before the boss encounter takes over.
-        public const float SummitCutsceneDuration = 6f;
 
         // Audio mix. Master scales everything; the others scale their group on top of it.
         public const float MasterVolume = 0.56f;

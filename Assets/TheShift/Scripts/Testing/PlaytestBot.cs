@@ -28,6 +28,7 @@ namespace TheShift.Testing
         private PlayerInteraction _inter;
         private GameInput _in;
         private GameWorld _world;
+        private bool _restartRoute;
 
         public void Begin(bool skipFallTest)
         {
@@ -103,22 +104,29 @@ namespace TheShift.Testing
                 WaypointIndex = i;
                 Phase = "route: " + route[i].Label;
                 yield return NavigateTo(route[i]);
-                if (_d.SummitReached)
+                if (_d.State == GameState.Ending)
                 {
                     break;
+                }
+                if (_restartRoute)
+                {
+                    // A fall wakes the player at the start of the first island: follow the route again from there.
+                    _restartRoute = false;
+                    Note("back at the start after a fall, following the route again");
+                    i = 0;
                 }
             }
 
             Phase = "waiting for ending";
             float wait = 0f;
-            while (!_d.SummitReached && wait < 6f)
+            while (_d.State != GameState.Ending && wait < 6f)
             {
                 _in.Move = new Vector2(0, 0.3f);
                 wait += Time.deltaTime;
                 yield return null;
             }
             _in.ClearScripted();
-            if (_d.SummitReached)
+            if (_d.State == GameState.Ending)
             {
                 Phase = "summit reached";
                 Done = true;
@@ -158,7 +166,7 @@ namespace TheShift.Testing
             int failures = 0;
             while (_inter.Inventory.CountAll() < target && failures < 12)
             {
-                if (_d.SummitReached)
+                if (_d.State == GameState.Ending)
                 {
                     yield break;
                 }
@@ -246,14 +254,179 @@ namespace TheShift.Testing
 
         // ---------------------------------------------------------------- fall test
 
+        /// <summary>
+        /// Checks the fall line and the respawn: the line lies below anything that can hold a block, high drops onto
+        /// blocks land without starting the long fall, and each real fall off the island crosses the line and wakes
+        /// the player at the beginning of the first island with nothing left over from the fall.
+        /// </summary>
         private IEnumerator FallTest()
+        {
+            bool lineClear = FallLineBelowEveryBlock();
+            bool dropsOk = true;
+            yield return HighDropChecks(ok => dropsOk = ok);
+            bool fallsOk = true;
+            for (int i = 1; i <= RepeatedFalls; i++)
+            {
+                bool ok = false;
+                yield return RealFall(i, result => ok = result);
+                fallsOk &= ok;
+            }
+            FallTestPassed = lineClear && dropsOk && fallsOk;
+            Note($"fall test: fall line clear={lineClear}, high drops ok={dropsOk}, {RepeatedFalls} falls ok={fallsOk}, passed={FallTestPassed}");
+        }
+
+        private const int RepeatedFalls = 3;
+
+        /// <summary>The fall line must be outside the world volume, so nothing can be generated or placed at or below it.</summary>
+        private bool FallLineBelowEveryBlock()
+        {
+            VoxelVolume v = _world.Volume;
+            int lowest = int.MaxValue;
+            for (int y = 0; y < v.SizeY && lowest == int.MaxValue; y++)
+            {
+                for (int z = 0; z < v.SizeZ && lowest == int.MaxValue; z++)
+                {
+                    for (int x = 0; x < v.SizeX; x++)
+                    {
+                        if (v.IsSolid(x, y, z))
+                        {
+                            lowest = y;
+                            break;
+                        }
+                    }
+                }
+            }
+            int lineCell = Mathf.FloorToInt(GameConfig.FallLineY);
+            bool placeable = v.InBounds(0, lineCell, 0) || v.InBounds(0, lineCell + 1, 0);
+            bool ok = lowest > GameConfig.FallLineY && !placeable;
+            Note($"fall line at y={GameConfig.FallLineY}: lowest block y={lowest}, blocks placeable at the line={placeable}, ok={ok}");
+            return ok;
+        }
+
+        /// <summary>
+        /// Drops the player from high above blocks at the island's edge, including with the body's centre over open
+        /// air and only the edge of the body over the block, and drifting in from over the void. Every drop must land
+        /// on the blocks without the long fall starting.
+        /// </summary>
+        private IEnumerator HighDropChecks(System.Action<bool> done)
+        {
+            Vector3 home = _p.Position;
+            float homeYaw = _p.Yaw;
+            if (!FindEdgeColumn(home, out Vector3Int block, out Vector3Int outward))
+            {
+                Note("high drop: found no island edge to test on");
+                done(false);
+                yield break;
+            }
+            bool allOk = true;
+            int[] heights = { 3, 6, 12, 24 };
+            string[] kinds = { "centre over the block", "centre over the void, edge on the block", "drifting in from the void" };
+            Vector3 dir = outward;
+            Vector3 blockTop = new Vector3(block.x + 0.5f, block.y + 1f, block.z + 0.5f);
+            foreach (int h in heights)
+            {
+                for (int k = 0; k < kinds.Length; k++)
+                {
+                    Vector3 feet = blockTop + Vector3.up * h;
+                    if (k == 1)
+                    {
+                        // Centre 0.75 out from the block's centre: the body still overlaps the block by 0.05.
+                        feet += dir * 0.75f;
+                    }
+                    else if (k == 2)
+                    {
+                        // Clear of the block entirely, steering back towards the island while falling.
+                        feet += dir * 1.2f;
+                    }
+                    int fallsBefore = _d.Fall.FallCount;
+                    float yawToIsland = Mathf.Atan2(-dir.x, -dir.z) * Mathf.Rad2Deg;
+                    _p.Teleport(feet, yawToIsland, -30f);
+                    SetLook(yawToIsland, -30f);
+                    _in.Move = k == 2 ? new Vector2(0, 0.35f) : Vector2.zero;
+                    float t = 0f;
+                    float peakSpeed = 0f;
+                    yield return null;
+                    while (!_p.Grounded && !_d.Fall.Active && t < 6f)
+                    {
+                        peakSpeed = Mathf.Max(peakSpeed, -_p.Velocity.y);
+                        t += Time.deltaTime;
+                        yield return null;
+                    }
+                    _in.Move = Vector2.zero;
+                    yield return new WaitForSeconds(0.4f);
+                    float landedOn = _p.Position.y;
+                    bool ok = _p.Grounded && !_d.Fall.Active && _d.Fall.FallCount == fallsBefore && landedOn > block.y - 3f;
+                    allOk &= ok;
+                    Note($"high drop {h} blocks, {kinds[k]}: peak speed {peakSpeed:F1} m/s, landed at y={landedOn:F2} (block top {block.y + 1}), fall started={_d.Fall.FallCount != fallsBefore}, ok={ok}");
+                    if (_d.Fall.Active)
+                    {
+                        while (_d.Fall.Active)
+                        {
+                            yield return null;
+                        }
+                    }
+                }
+            }
+            _p.Teleport(home, homeYaw, -5f);
+            SetLook(homeYaw, -5f);
+            yield return new WaitForSeconds(0.5f);
+            done(allOk);
+        }
+
+        /// <summary>A top block near the start with open air under the column beside it, down to the bottom of the world.</summary>
+        private bool FindEdgeColumn(Vector3 near, out Vector3Int block, out Vector3Int outward)
+        {
+            Vector3Int[] dirs = { Vector3Int.right, Vector3Int.left, new Vector3Int(0, 0, 1), new Vector3Int(0, 0, -1) };
+            int cx = Mathf.FloorToInt(near.x);
+            int cz = Mathf.FloorToInt(near.z);
+            int fromY = Mathf.FloorToInt(near.y) + 4;
+            for (int r = 1; r < 30; r++)
+            {
+                for (int dx = -r; dx <= r; dx++)
+                {
+                    for (int dz = -r; dz <= r; dz++)
+                    {
+                        if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dz)) != r)
+                        {
+                            continue;
+                        }
+                        int x = cx + dx;
+                        int z = cz + dz;
+                        int top = _world.TopSolidY(x, z, fromY);
+                        if (top == int.MinValue || top < near.y - 6f || Blocks.Get(_world.GetBlock(new Vector3Int(x, top, z))).Shape != BlockShape.Cube)
+                        {
+                            continue;
+                        }
+                        if (_world.IsSolid(x, top + 1, z) || _world.GetBlock(new Vector3Int(x, top + 1, z)) == BlockType.Water)
+                        {
+                            continue;
+                        }
+                        foreach (var d in dirs)
+                        {
+                            if (_world.TopSolidY(x + d.x, z + d.z, top + 40) == int.MinValue && _world.TopSolidY(x + d.x * 2, z + d.z * 2, top + 40) == int.MinValue)
+                            {
+                                block = new Vector3Int(x, top, z);
+                                outward = d;
+                                return true;
+                            }
+                        }
+                    }
+                }
+            }
+            block = default;
+            outward = default;
+            return false;
+        }
+
+        /// <summary>Walks off the island's edge, falls past the fall line and checks everything is reset after the respawn.</summary>
+        private IEnumerator RealFall(int index, System.Action<bool> done)
         {
             float yaw = ClearestEdgeHeading();
             int fallsBefore = _d.Fall.FallCount;
             float t = 0f;
             SetLook(yaw, -5f);
             _in.Move = new Vector2(0, 1);
-            while (!_d.Fall.Active && t < 12f)
+            while (!_d.Fall.Active && t < 15f)
             {
                 if (t > 0.6f && new Vector2(_p.Velocity.x, _p.Velocity.z).magnitude < 0.2f && _p.Grounded)
                 {
@@ -266,10 +439,13 @@ namespace TheShift.Testing
             _in.Move = Vector2.zero;
             if (!_d.Fall.Active)
             {
-                Note("fall test: never fell off the edge");
+                Note($"fall {index}: never fell off the edge");
+                done(false);
                 yield break;
             }
-            Note("fall test: falling");
+            float startedAt = _p.Position.y;
+            // Let go of the scripted view so the respawn's own heading shows.
+            _in.HasLookOverride = false;
             float lowest = _p.Position.y;
             t = 0f;
             while (_d.Fall.Active && t < 20f)
@@ -279,9 +455,60 @@ namespace TheShift.Testing
                 yield return null;
             }
             yield return new WaitForSeconds(0.5f);
-            bool backOnIsland = _p.Grounded && _p.Position.y > 40f;
-            FallTestPassed = _d.Fall.FallCount > fallsBefore && backOnIsland;
-            Note($"fall test: lowest point {lowest:F0}, respawned at {_p.Position.y:F0}, passed={FallTestPassed}");
+
+            Vector3 spawn = _world.Layout.Spawn;
+            Vector3 pos = _p.Position;
+            float horizontal = new Vector2(pos.x - spawn.x, pos.z - spawn.z).magnitude;
+            var hands = Object.FindAnyObjectByType<FirstPersonHands>();
+            float fallAudio = TheShift.Audio.AudioManager.Instance != null ? TheShift.Audio.AudioManager.Instance.FallIntensity : 0f;
+            float fallFx = PostFx.Instance != null ? PostFx.Instance.FallAmount : 0f;
+            var checks = new List<string>();
+            void Check(bool ok, string what)
+            {
+                if (!ok)
+                {
+                    checks.Add(what);
+                }
+            }
+            Check(_d.Fall.FallCount == fallsBefore + 1, $"fall count {_d.Fall.FallCount - fallsBefore}");
+            // Detected as the line is crossed: at most a couple of frames' worth of falling below it.
+            Check(startedAt < GameConfig.FallLineY && startedAt > GameConfig.FallLineY - 4f, $"started at y={startedAt:F1}");
+            Check(horizontal < 0.6f && Mathf.Abs(pos.y - spawn.y) < 1.1f, $"respawned {horizontal:F2} m from the start");
+            Check(_p.Grounded, "not grounded");
+            Check(_p.Velocity.magnitude < 0.5f, $"velocity {_p.Velocity.magnitude:F2}");
+            Check(Mathf.Abs(Mathf.DeltaAngle(_p.Yaw, _world.Layout.SpawnYaw)) < 1f, $"yaw {_p.Yaw:F1} vs {_world.Layout.SpawnYaw:F1}");
+            Check(_p.ExtraFov == 0f && _p.PitchBias == 0f && _p.ShakeAmount < 0.05f, $"camera fov+{_p.ExtraFov:F1} bias {_p.PitchBias:F1} shake {_p.ShakeAmount:F2}");
+            Check(Mathf.Abs(_p.Camera.fieldOfView - GameConfig.FieldOfView) < 1f, $"field of view {_p.Camera.fieldOfView:F1}");
+            Check(_p.TerminalVelocity == GameConfig.TerminalVelocity, $"terminal velocity {_p.TerminalVelocity}");
+            Check(hands == null || hands.FallPose == 0f, "hands still in the fall pose");
+            Check(_p.MovementEnabled, "movement still disabled");
+            Check(fallAudio == 0f && fallFx == 0f, $"fall audio {fallAudio:F2} fx {fallFx:F2}");
+            bool passed = checks.Count == 0;
+            Note($"fall {index}: started at y={startedAt:F1} (line {GameConfig.FallLineY}), lowest {lowest:F0}, respawned at {pos} " +
+                $"({horizontal:F2} m from the start), passed={passed}{(passed ? "" : " [" + string.Join(", ", checks) + "]")}");
+            done(passed);
+        }
+
+        /// <summary>The fall checks alone (desktop "-falltest"): no climb.</summary>
+        public IEnumerator FallChecksOnly()
+        {
+            _d = GameDirector.Instance;
+            _p = _d.Player;
+            _inter = _d.Interaction;
+            _world = _d.World;
+            _in = _p.Input;
+            Running = true;
+            _in.Scripted = true;
+            _in.ClearScripted();
+            SetLook(_p.Yaw, _p.Pitch);
+            yield return Frames(5);
+            Phase = "fall test";
+            yield return FallTest();
+            _in.ClearScripted();
+            _in.HasLookOverride = false;
+            _in.Scripted = false;
+            Running = false;
+            Phase = "done";
         }
 
         /// <summary>The heading with the shortest walk to the island's edge that avoids water, trees and walls.</summary>
@@ -335,10 +562,11 @@ namespace TheShift.Testing
         private IEnumerator NavigateTo(RouteWaypoint wp)
         {
             // Top up on blocks while there is natural ground underfoot, before a stretch that needs building.
-            if (wp.AllowBuild && _inter.Inventory.CountAll() < 50 && _p.Grounded && OnNaturalGround())
+            int stockFloor = wp.StockUp ? 90 : 50;
+            if (wp.AllowBuild && _inter.Inventory.CountAll() < stockFloor && _p.Grounded && OnNaturalGround())
             {
                 _in.Move = Vector2.zero;
-                yield return Gather(80);
+                yield return Gather(wp.StockUp ? 110 : 80);
             }
             float elapsed = 0f;
             float stuckTimer = 0f;
@@ -350,13 +578,15 @@ namespace TheShift.Testing
             float startedAt = Time.time;
             float diagTimer = 0f;
             float gatherCooldown = 0f;
+            // Counted rather than watched: a fall can begin and end inside a building step that does not check for it.
+            int fallsAtStart = _d.Fall.FallCount;
             while (true)
             {
-                if (_d.SummitReached)
+                if (_d.State == GameState.Ending)
                 {
                     yield break;
                 }
-                if (_d.Fall.Active)
+                if (_d.Fall.Active || _d.Fall.FallCount != fallsAtStart)
                 {
                     _in.ClearScripted();
                     Note($"fell while heading for {wp.Label}");
@@ -365,7 +595,8 @@ namespace TheShift.Testing
                         yield return null;
                     }
                     yield return new WaitForSeconds(0.3f);
-                    continue;
+                    _restartRoute = true;
+                    yield break;
                 }
 
                 Vector3 pos = _p.Position;

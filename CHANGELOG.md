@@ -2,6 +2,37 @@
 
 All notable changes to The Shift. The newest version is at the top.
 
+## Unreleased
+
+**New: level 2**
+
+- **A second, longer climb** across fourteen islands on the way up, for about 15 to 20 minutes on a first try. It
+  is harder because of the way up, not because of anything that fights back: a row of sea stacks to hop, a causeway
+  with three broken stretches, the Twinfalls and the cave spiralling up the Deepglass spire, six drift stones, four
+  basalt fingers, a broken aqueduct to the bell ruins and a long collapsed stair to the summit.
+- **Start either level** from the title screen ("Begin level 1", "Begin level 2"), or choose "On to level 2" at
+  level 1's summit. Level 2 has a longer sunset to match.
+- LAN worlds carry their level: the list shows it, and picking a world on the other level switches to it first.
+  Version 1.2.0 and this version cannot join each other's worlds.
+
+**Removed: the summit whale encounter**
+
+- The fight with the Tenant on the whale's back, riding and flying the whale, and its music, models, shaders and
+  subtitles are gone. Reaching the summit's column of light ends the climb again, as it did before 1.2.0.
+- The sky whale stays, swimming between the islands. It can no longer be ridden.
+
+**Fixed**
+
+- **High drops onto blocks no longer start the fall into the clouds.** The fall now begins only at the fall line,
+  4 blocks below the bottom of the world, where nothing is generated and nothing can be placed. Before, any drop
+  faster than 9 m/s with open air under the middle of the player started it, even when the player was about to land
+  on a block.
+- **A fall starts the climb again at the beginning of the first island,** facing the summit, with no speed, camera
+  shake or fall effects left over. Before, it put the player back on ground they had stood on a few seconds earlier.
+- **The sound no longer cuts out.** One of the whale's three songs was synthesised entirely as invalid samples
+  (not-a-number), and whenever the whale sang it every sound in the game went silent for its 13 seconds. Any such
+  sample is now reported as an error and silenced.
+
 ## Version 1.2.0 (4 December 2026)
 
 **New: installers**

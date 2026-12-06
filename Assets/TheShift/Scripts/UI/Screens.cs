@@ -50,10 +50,12 @@ namespace TheShift.UI
 
     public sealed class TitleScreen : MenuScreen
     {
-        public Action OnBegin;
+        /// <summary>Called with the level whose climb to begin.</summary>
+        public Action<int> OnBeginLevel;
         public Action OnQuit;
         public Action OnJoinLan;
         private readonly UIButton _begin;
+        private readonly UIButton _beginSecond;
         private readonly UIButton _join;
         private readonly RectTransform _loading;
         private readonly RectTransform _loadingFill;
@@ -68,17 +70,22 @@ namespace TheShift.UI
             var shade = UIFactory.Rect("Shade", Root, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), Vector2.zero, new Vector2(4000f, 520f));
             UIFactory.Image(shade, UIArt.Solid, new Color(0.08f, 0.04f, 0.06f, 0.18f));
 
-            _tagline = UIFactory.Label("Tagline", Root, new Vector2(0.5f, 0.5f), new Vector2(-400f, -40f), new Vector2(900f, 40f), "Climb from the lowest island to the highest.", 3f, UIArt.Cream, TextAlign.Center, false);
+            _tagline = UIFactory.Label("Tagline", Root, new Vector2(0.5f, 0.5f), new Vector2(-400f, -26f), new Vector2(900f, 40f), "Climb from the lowest island to the highest.", 3f, UIArt.Cream, TextAlign.Center, false);
             _tagline.ShadowColor = new Color(0.15f, 0.06f, 0.05f, 0.9f);
+            var levels = UIFactory.Label("Levels", Root, new Vector2(0.5f, 0.5f), new Vector2(-400f, -64f), new Vector2(900f, 30f), "Level 2 is a longer climb across more islands.", 2f, new Color(1f, 0.88f, 0.72f), TextAlign.Center, false);
+            levels.ShadowColor = new Color(0.15f, 0.06f, 0.05f, 0.9f);
 
-            _begin = new UIButton(Root, "Begin the climb", new Vector2(0.5f, 0.5f), new Vector2(-400f, -140f), new Vector2(456f, 96f), 4f);
-            _begin.OnClick = () => OnBegin?.Invoke();
+            _begin = new UIButton(Root, "Begin level 1", new Vector2(0.5f, 0.5f), new Vector2(-400f, -140f), new Vector2(456f, 96f), 4f);
+            _begin.OnClick = () => OnBeginLevel?.Invoke(1);
             Menu.Add(_begin);
+            _beginSecond = new UIButton(Root, "Begin level 2", new Vector2(0.5f, 0.5f), new Vector2(-400f, -244f), new Vector2(456f, 84f), 4f);
+            _beginSecond.OnClick = () => OnBeginLevel?.Invoke(2);
+            Menu.Add(_beginSecond);
 #if !UNITY_WEBGL
-            _join = new UIButton(Root, "Join a LAN game", new Vector2(0.5f, 0.5f), new Vector2(-400f, -246f), new Vector2(400f, 72f), 3f);
+            _join = new UIButton(Root, "Join a LAN game", new Vector2(0.5f, 0.5f), new Vector2(-400f, -340f), new Vector2(400f, 72f), 3f);
             _join.OnClick = () => OnJoinLan?.Invoke();
             Menu.Add(_join);
-            var quit = new UIButton(Root, "Quit", new Vector2(0.5f, 0.5f), new Vector2(-400f, -332f), new Vector2(300f, 72f), 3f);
+            var quit = new UIButton(Root, "Quit", new Vector2(0.5f, 0.5f), new Vector2(-400f, -424f), new Vector2(300f, 72f), 3f);
             quit.OnClick = () => OnQuit?.Invoke();
             Menu.Add(quit);
 #endif
@@ -96,6 +103,7 @@ namespace TheShift.UI
         {
             _loading.gameObject.SetActive(!done);
             _begin.Root.gameObject.SetActive(done);
+            _beginSecond.Root.gameObject.SetActive(done);
             _join?.Root.gameObject.SetActive(done);
             _loadingFill.sizeDelta = new Vector2(420f * progress, 14f);
         }
@@ -154,31 +162,49 @@ namespace TheShift.UI
     {
         public Action OnExplore;
         public Action OnTitle;
+        public Action OnNextLevel;
         private readonly PixelText _stats;
         private readonly PixelText _heading;
+        private readonly PixelText _name;
+        private readonly UIButton _next;
+        private readonly UIButton _explore;
+        private readonly UIButton _title;
 
         public EndingScreen(Transform canvas)
         {
             CreateRoot(canvas, "Ending");
             var band = UIFactory.Rect("Band", Root, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), Vector2.zero, new Vector2(4000f, 420f));
             UIFactory.Image(band, UIArt.Solid, new Color(0.06f, 0.03f, 0.06f, 0.4f));
-            var small = UIFactory.Label("Name", Root, new Vector2(0.5f, 0f), new Vector2(0, 360f), new Vector2(800f, 30f), "The Shift", 3f, UIArt.Ember, TextAlign.Center, true);
-            small.ShadowColor = new Color(0.1f, 0.04f, 0.02f, 0.9f);
+            _name = UIFactory.Label("Name", Root, new Vector2(0.5f, 0f), new Vector2(0, 360f), new Vector2(800f, 30f), "The Shift", 3f, UIArt.Ember, TextAlign.Center, true);
+            _name.ShadowColor = new Color(0.1f, 0.04f, 0.02f, 0.9f);
             _heading = UIFactory.Label("Heading", Root, new Vector2(0.5f, 0f), new Vector2(0, 300f), new Vector2(1600f, 70f), "You reached the summit", 7f, UIArt.Cream, TextAlign.Center, true);
             _heading.ShadowColor = new Color(0.12f, 0.05f, 0.03f, 0.9f);
             _stats = UIFactory.Label("Stats", Root, new Vector2(0.5f, 0f), new Vector2(0, 222f), new Vector2(1400f, 40f), "", 3f, new Color(1f, 0.9f, 0.76f), TextAlign.Center);
             _stats.ShadowColor = new Color(0f, 0f, 0f, 0.8f);
-            var explore = new UIButton(Root, "Keep exploring", new Vector2(0.5f, 0f), new Vector2(-230f, 110f), new Vector2(420f, 84f), 3f);
-            explore.OnClick = () => OnExplore?.Invoke();
-            Menu.Add(explore);
-            var title = new UIButton(Root, "Back to the title", new Vector2(0.5f, 0f), new Vector2(230f, 110f), new Vector2(420f, 84f), 3f);
-            title.OnClick = () => OnTitle?.Invoke();
-            Menu.Add(title);
+            // The next level comes first, so Enter takes the player straight on.
+            _next = new UIButton(Root, "On to level 2", new Vector2(0.5f, 0f), new Vector2(0f, 110f), new Vector2(420f, 84f), 3f);
+            _next.OnClick = () => OnNextLevel?.Invoke();
+            Menu.Add(_next);
+            _explore = new UIButton(Root, "Keep exploring", new Vector2(0.5f, 0f), new Vector2(-230f, 110f), new Vector2(420f, 84f), 3f);
+            _explore.OnClick = () => OnExplore?.Invoke();
+            Menu.Add(_explore);
+            _title = new UIButton(Root, "Back to the title", new Vector2(0.5f, 0f), new Vector2(230f, 110f), new Vector2(420f, 84f), 3f);
+            _title.OnClick = () => OnTitle?.Invoke();
+            Menu.Add(_title);
+            SetLevel(1, false);
         }
 
-        public void SetHeading(string text)
+        /// <summary>Names the level just finished, and offers the next one when there is one to go on to.</summary>
+        public void SetLevel(int level, bool hasNext)
         {
-            _heading.Text = text;
+            _name.Text = $"The Shift  ·  level {level}";
+            _heading.Text = level >= Levels.Last ? "You reached the high summit" : "You reached the summit";
+            _next.Root.gameObject.SetActive(hasNext);
+            _next.Interactable = hasNext;
+            _next.Label.Text = $"On to level {level + 1}";
+            float spread = hasNext ? 460f : 230f;
+            _explore.Root.anchoredPosition = new Vector2(-spread, 110f);
+            _title.Root.anchoredPosition = new Vector2(spread, 110f);
         }
 
         public void SetStats(float seconds, int gathered, int placed, int falls)

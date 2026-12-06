@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using TheShift.Audio;
+using TheShift.World;
 using UnityEngine;
 
 namespace TheShift.Environment
@@ -13,35 +14,10 @@ namespace TheShift.Environment
         private const float Speed = 7.2f;
         private const float Scale = 1.0f;
 
-        // Rises from the clouds south-west of the meadow, swims high over the climb and dives again far to the west.
-        // WorldCheck (editor) verifies these keep well clear of every island.
-        private static readonly Vector3[] LoopPoints =
-        {
-            new Vector3(10, -80, 15),
-            new Vector3(12, 12, 22),
-            new Vector3(24, 70, 72),
-            new Vector3(60, 122, 105),
-            new Vector3(130, 168, 88),
-            new Vector3(192, 145, 78),
-            new Vector3(226, 118, 150),
-            new Vector3(204, 150, 232),
-            new Vector3(120, 188, 240),
-            new Vector3(52, 140, 232),
-            new Vector3(-40, 62, 240),
-            new Vector3(-36, -80, 60)
-        };
-
-        // Crosses the title view above the lettering, threading between the falls and the hollow.
-        private static readonly Vector3[] TitlePoints =
-        {
-            new Vector3(-40, 116, 205),
-            new Vector3(18, 116, 158),
-            new Vector3(86, 113, 96),
-            new Vector3(160, 108, 50),
-            new Vector3(230, 100, 0),
-            new Vector3(320, 80, 200),
-            new Vector3(0, 70, 330)
-        };
+        // Each level's world defines the loop (rising from the clouds, swimming over the climb, diving again) and
+        // the path across the title view. WorldCheck (editor) verifies both keep well clear of every island.
+        private Vector3[] _loopPoints;
+        private Vector3[] _titlePoints;
 
         private Transform _model;
         private readonly List<(Transform part, float amplitude, float phase)> _segments = new List<(Transform, float, float)>();
@@ -57,8 +33,10 @@ namespace TheShift.Environment
 
         public Vector3 Position => transform.position;
 
-        public void Initialise()
+        public void Initialise(WorldLayout layout)
         {
+            _loopPoints = layout.WhaleLoop;
+            _titlePoints = layout.WhaleTitlePath;
             var prefab = Resources.Load<GameObject>("Models/Whale");
             if (prefab == null)
             {
@@ -140,7 +118,7 @@ namespace TheShift.Environment
 
         public void UseTitlePath()
         {
-            SetPath(TitlePoints);
+            SetPath(_titlePoints);
             _distance = _cumulative[24] - 30f;
             _nextCall = Time.time + 4f;
         }
@@ -148,7 +126,7 @@ namespace TheShift.Environment
         /// <summary>Starts the main loop below the clouds so the whale rises into view early in the climb.</summary>
         public void UseGamePath()
         {
-            SetPath(LoopPoints);
+            SetPath(_loopPoints);
             _distance = _cumulative[0] + 10f;
             _nextCall = Time.time + 12f;
         }
@@ -163,14 +141,13 @@ namespace TheShift.Environment
         /// <summary>Moves the whale to a point of its loop (used for screenshots).</summary>
         public void DebugJumpTo(int loopPoint)
         {
-            SetPath(LoopPoints);
-            _distance = _cumulative[Mathf.Clamp(loopPoint, 0, LoopPoints.Length - 1) * 24];
+            SetPath(_loopPoints);
+            _distance = _cumulative[Mathf.Clamp(loopPoint, 0, _loopPoints.Length - 1) * 24];
         }
 
-        /// <summary>Points along the loop (or title path), for clearance checks.</summary>
-        public static List<Vector3> SamplePath(bool title, int samplesPerSpan)
+        /// <summary>Points along a closed path (a level's loop or title path), for clearance checks.</summary>
+        public static List<Vector3> SamplePath(Vector3[] points, int samplesPerSpan)
         {
-            Vector3[] points = title ? TitlePoints : LoopPoints;
             var list = new List<Vector3>();
             int n = points.Length;
             for (int i = 0; i < n; i++)

@@ -8,7 +8,7 @@ using UnityEngine;
 namespace TheShift.EditorTools
 {
     /// <summary>
-    /// Sanity checks on the generated world. Batch: -executeMethod TheShift.EditorTools.WorldCheck.Run
+    /// Sanity checks on the generated world of every level. Batch: -executeMethod TheShift.EditorTools.WorldCheck.Run
     /// Reports how close the sky whale's paths come to any island block.
     /// </summary>
     public static class WorldCheck
@@ -16,13 +16,23 @@ namespace TheShift.EditorTools
         [MenuItem("The Shift/Check world")]
         public static void Run()
         {
-            var volume = new VoxelVolume(GameConfig.WorldSizeX, GameConfig.WorldSizeY, GameConfig.WorldSizeZ);
-            var layout = new WorldGenerator(volume, GameConfig.WorldSeed).Generate();
             var report = new StringBuilder();
-            report.AppendLine($"route waypoints: {layout.Route.Count}, beacon {layout.Beacon}, spawn {layout.Spawn}");
+            for (int level = Levels.First; level <= Levels.Last; level++)
+            {
+                Check(level, report);
+            }
+            Debug.Log("[TheShift] World check\n" + report);
+        }
+
+        private static void Check(int level, StringBuilder report)
+        {
+            var volume = new VoxelVolume(GameConfig.WorldSizeX, GameConfig.WorldSizeY, GameConfig.WorldSizeZ);
+            var layout = new WorldGenerator(volume, GameConfig.WorldSeed, level).Generate();
+            int reachable = layout.Islands.FindAll(i => i.Reachable).Count;
+            report.AppendLine($"level {level}: {reachable} islands on the climb, {layout.Route.Count} route waypoints, beacon {layout.Beacon}, spawn {layout.Spawn}, {volume.Emitters.Count} glowing blocks");
             foreach (bool title in new[] { false, true })
             {
-                var samples = WhaleController.SamplePath(title, 24);
+                var samples = WhaleController.SamplePath(title ? layout.WhaleTitlePath : layout.WhaleLoop, 24);
                 var worst = new List<(float d, Vector3 p)>();
                 foreach (var p in samples)
                 {
@@ -35,7 +45,6 @@ namespace TheShift.EditorTools
                     report.AppendLine($"   {worst[i].d:F1} m at {worst[i].p}");
                 }
             }
-            Debug.Log("[TheShift] World check\n" + report);
         }
 
         private static float Clearance(VoxelVolume v, Vector3 p, int radius)

@@ -13,6 +13,7 @@ namespace TheShift.Network
     {
         public IPEndPoint EndPoint;
         public string WorldName;
+        public int Level;
         public int Players;
         public int MaxPlayers;
         public long LastSeenMs;
@@ -42,9 +43,9 @@ namespace TheShift.Network
                 _udp = new UdpClient { EnableBroadcast = true };
             }
 
-            public void Announce(int gamePort, string hostName, int players, int maxPlayers)
+            public void Announce(int gamePort, string hostName, int players, int maxPlayers, int level)
             {
-                string text = $"{LanProtocol.DiscoveryTag}|{LanProtocol.Version}|{gamePort}|{players}|{maxPlayers}|{hostName}";
+                string text = $"{LanProtocol.DiscoveryTag}|{LanProtocol.Version}|{gamePort}|{players}|{maxPlayers}|{level}|{hostName}";
                 byte[] data = Encoding.UTF8.GetBytes(text);
                 try
                 {
@@ -131,8 +132,8 @@ namespace TheShift.Network
 
             private void Parse(string text, IPAddress address)
             {
-                string[] parts = text.Split(new[] { '|' }, 6);
-                if (parts.Length < 6 || parts[0] != LanProtocol.DiscoveryTag)
+                string[] parts = text.Split(new[] { '|' }, 7);
+                if (parts.Length < 7 || parts[0] != LanProtocol.DiscoveryTag)
                 {
                     return;
                 }
@@ -140,12 +141,13 @@ namespace TheShift.Network
                 {
                     return;
                 }
-                if (!int.TryParse(parts[2], out int port) || !int.TryParse(parts[3], out int players) || !int.TryParse(parts[4], out int max))
+                if (!int.TryParse(parts[2], out int port) || !int.TryParse(parts[3], out int players) || !int.TryParse(parts[4], out int max) ||
+                    !int.TryParse(parts[5], out int level))
                 {
                     return;
                 }
                 // The same world heard on loopback and on the network card is one entry.
-                string key = parts[5] + "|" + port;
+                string key = parts[6] + "|" + port;
                 bool loopback = IPAddress.IsLoopback(address);
                 lock (_lock)
                 {
@@ -158,7 +160,8 @@ namespace TheShift.Network
                     {
                         host.EndPoint = new IPEndPoint(address, port);
                     }
-                    host.WorldName = LanProtocol.CleanName(parts[5]) + "'s sky";
+                    host.WorldName = $"{LanProtocol.CleanName(parts[6])}'s sky  ·  level {level}";
+                    host.Level = level;
                     host.Players = players;
                     host.MaxPlayers = max;
                     host.LastSeenMs = Clock.ElapsedMilliseconds;

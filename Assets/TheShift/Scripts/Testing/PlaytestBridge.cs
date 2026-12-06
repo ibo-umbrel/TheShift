@@ -11,7 +11,7 @@ namespace TheShift.Testing
     /// <summary>
     /// Lets automated tests talk to the game. In the browser, JavaScript sends commands with
     /// SendMessage("PlaytestBridge", "Command", "...") and reads window.__shiftStatus. On desktop the same
-    /// commands come from the command line (-autoplay, -screenshots folder, -bosstest [folder], -uncapped).
+    /// commands come from the command line (-autoplay, -screenshots folder).
     /// </summary>
     public sealed class PlaytestBridge : MonoBehaviour
     {
@@ -24,6 +24,7 @@ namespace TheShift.Testing
         private sealed class Status
         {
             public string state;
+            public int level;
             public bool worldReady;
             public float buildProgress;
             public float fps;
@@ -65,17 +66,10 @@ namespace TheShift.Testing
             public int spot;
             public string spotName;
             public int errors;
-            public string bossStage;
-            public string bossPhase;
-            public float bossHealth;
-            public int bossLodgers;
-            public bool bossOnDeck;
-            public string bossBot;
         }
 
         private readonly Status _status = new Status();
         private PlaytestBot _bot;
-        private BossBot _bossBot;
         private float _timer;
         private int _errors;
         private int _spot = -1;
@@ -83,13 +77,35 @@ namespace TheShift.Testing
         private static PlaytestBridge _instance;
 
         private static readonly string[] SpotNames = { "meadow", "steps-to-falls", "falls-pool", "skyglass-cave", "garden", "summit", "island-edge", "night", "whale", "tuft" };
+        // Level 2 has the same kinds of view plus its new crossings.
+        private static readonly string[] Level2SpotNames = { "shelf", "terraces-to-twinfalls", "falls-pool", "deepglass-cave", "highgarden", "summit", "island-edge", "night", "whale", "tuft", "stacks", "drift-stones", "aqueduct", "bell-ruins" };
+
+        private static string[] Spots => Levels.Current == 2 ? Level2SpotNames : SpotNames;
+
+        /// <summary>The islands each level's views are framed on, picked by their role in the climb.</summary>
+        private struct SpotIslands
+        {
+            public IslandSpec Start;
+            public IslandSpec Next;
+            public IslandSpec Falls;
+            public IslandSpec Spire;
+            public float SpireTurns;
+            public IslandSpec Garden;
+        }
+
+        private static SpotIslands IslandsFor(WorldLayout layout)
+        {
+            // The spire turns match what WorldGenerator passes to BuildCrystalSpire for each level.
+            return layout.Level == 2
+                ? new SpotIslands { Start = layout.Find("Shelf"), Next = layout.Find("Terraces"), Falls = layout.Find("Twinfalls"), Spire = layout.Find("Deepglass"), SpireTurns = 1.8f, Garden = layout.Find("Highgarden") }
+                : new SpotIslands { Start = layout.Find("Meadow"), Next = layout.Find("Steps"), Falls = layout.Find("Falls"), Spire = layout.Find("Hollow"), SpireTurns = 1.3f, Garden = layout.Find("Garden") };
+        }
 
         private void Awake()
         {
             _instance = this;
             gameObject.name = "PlaytestBridge";
             _bot = gameObject.AddComponent<PlaytestBot>();
-            _bossBot = gameObject.AddComponent<BossBot>();
             Application.logMessageReceived += OnLog;
         }
 
@@ -243,25 +259,25 @@ namespace TheShift.Testing
             int shotIndex = Array.IndexOf(args, "-screenshots");
             int scaleIndex = Array.IndexOf(args, "-timescale");
             int lanIndex = Array.IndexOf(args, "-lantest");
-            int bossIndex = Array.IndexOf(args, "-bosstest");
-            if (!autoplay && shotIndex < 0 && lanIndex < 0 && bossIndex < 0 && Array.IndexOf(args, "-presskit") < 0 && Array.IndexOf(args, "-coverkit") < 0)
+            int levelIndex = Array.IndexOf(args, "-level");
+            bool fallTest = Array.IndexOf(args, "-falltest") >= 0;
+            if (!autoplay && !fallTest && shotIndex < 0 && lanIndex < 0 && Array.IndexOf(args, "-presskit") < 0 && Array.IndexOf(args, "-coverkit") < 0)
             {
                 yield break;
             }
             var director = GameDirector.Instance;
-            while (director == null || director.State != GameState.Title || director.World == null || !director.World.Ready || director.Player == null)
+            // A level picked with -level reloads the scene and comes back here already playing it.
+            while (director == null || (director.State != GameState.Title && director.State != GameState.Playing) || director.World == null || !director.World.Ready || director.Player == null)
             {
                 director = GameDirector.Instance;
                 yield return null;
             }
-            yield return new WaitForSeconds(2f);
-            if (bossIndex >= 0)
+            if (levelIndex >= 0 && levelIndex + 1 < args.Length && int.TryParse(args[levelIndex + 1], out int level) && level != director.World.Layout.Level)
             {
-                string folder = bossIndex + 1 < args.Length && !args[bossIndex + 1].StartsWith("-") ? args[bossIndex + 1] : null;
-                yield return BossTest(director, folder, Array.IndexOf(args, "-uncapped") >= 0);
-                Application.Quit();
+                director.StartLevel(level);
                 yield break;
             }
+            yield return new WaitForSeconds(2f);
             if (lanIndex >= 0 && lanIndex + 1 < args.Length)
             {
                 yield return LanTest(director, args[lanIndex + 1]);
@@ -286,9 +302,25 @@ namespace TheShift.Testing
             {
                 yield return ScreenshotTour(args[shotIndex + 1]);
             }
+            if (fallTest)
+            {
+                // The fall line, high drops onto blocks and repeated falls with respawn, without the climb.
+                director.AllowPointerPause = false;
+                if (director.State == GameState.Title)
+                {
+                    director.BeginClimb();
+                }
+                yield return new WaitForSeconds(2.5f);
+                yield return _bot.FallChecksOnly();
+                Debug.Log($"[TheShift test] FALLTEST level={director.World.Layout.Level} passed={_bot.FallTestPassed} falls={director.Fall.FallCount} errors={_errors} fps={director.AverageFps:F1} worst={director.WorstFrameMs:F1}ms");
+                yield return new WaitForSeconds(1f);
+                Application.Quit();
+                yield break;
+            }
             if (autoplay)
             {
                 director.AllowPointerPause = false;
+                AudioWatch audioWatch = Array.IndexOf(args, "-audiowatch") >= 0 ? gameObject.AddComponent<AudioWatch>() : null;
                 if (scaleIndex >= 0 && scaleIndex + 1 < args.Length && float.TryParse(args[scaleIndex + 1], NumberStyles.Float, CultureInfo.InvariantCulture, out float scale))
                 {
                     Time.timeScale = scale;
@@ -311,6 +343,10 @@ namespace TheShift.Testing
                     yield return null;
                 }
                 Debug.Log($"[TheShift test] RESULT done={_bot.Done} fallTest={_bot.FallTestPassed} teleports={_bot.Teleports} playTime={director.PlayTime:F0}s mined={director.Interaction.BlocksMined} placed={director.Interaction.BlocksPlaced} errors={_errors}");
+                if (audioWatch != null)
+                {
+                    Debug.Log($"[TheShift audio] RESULT {audioWatch.Summary()}");
+                }
                 yield return new WaitForSeconds(4f);
                 Application.Quit();
             }
@@ -318,40 +354,6 @@ namespace TheShift.Testing
             {
                 Application.Quit();
             }
-        }
-
-        /// <summary>
-        /// The boss encounter from the summit to the ending, played by the boss bot, with the frame rate measured
-        /// throughout. "-uncapped" turns vertical sync off so the measurement shows the headroom above 60.
-        /// </summary>
-        private IEnumerator BossTest(GameDirector director, string folder, bool uncapped)
-        {
-            director.AllowPointerPause = false;
-            director.BeginClimb();
-            while (director.State != GameState.Playing)
-            {
-                yield return null;
-            }
-            if (uncapped)
-            {
-                QualitySettings.vSyncCount = 0;
-                Application.targetFrameRate = -1;
-            }
-            yield return new WaitForSeconds(2f);
-            _bossBot.Begin(folder);
-            float t = 0f;
-            while (!_bossBot.Done && string.IsNullOrEmpty(_bossBot.Failure) && t < 900f)
-            {
-                t += Time.unscaledDeltaTime;
-                if (Mathf.FloorToInt(t) % 10 == 0 && Mathf.FloorToInt(t - Time.unscaledDeltaTime) % 10 != 0)
-                {
-                    var boss = director.Boss;
-                    Debug.Log($"[TheShift boss] t={t:F0}s bot={_bossBot.Phase} stage={(boss != null ? boss.CurrentStage.ToString() : "-")} phase={(boss != null ? boss.CurrentPhase.ToString() : "-")} health={(boss != null ? boss.Health : 0f):F0} fps={director.AverageFps:F1} worst={director.WorstFrameMs:F1}ms");
-                }
-                yield return null;
-            }
-            Debug.Log($"[TheShift boss] RESULT done={_bossBot.Done} failure=\"{_bossBot.Failure}\" falls={director.Fall.FallCount} errors={_errors} time={t:F0}s");
-            yield return new WaitForSeconds(3f);
         }
 
         /// <summary>The title scene from a little further back, for a store cover in a squarer frame.</summary>
@@ -393,7 +395,7 @@ namespace TheShift.Testing
                 yield return new WaitForSeconds(2.5f);
                 director.DebugSetCleanView(true);
                 yield return null;
-                ScreenCapture.CaptureScreenshot(Path.Combine(folder, $"clean-{SpotNames[spot]}.png"), 2);
+                ScreenCapture.CaptureScreenshot(Path.Combine(folder, $"clean-{Spots[spot]}.png"), 2);
                 yield return new WaitForSeconds(0.5f);
                 director.DebugSetCleanView(false);
             }
@@ -417,10 +419,11 @@ namespace TheShift.Testing
             director.DebugSetCleanView(false);
             director.DebugAttachCamera();
 
-            // The long fall: step off the meadow's rim and look back up at it.
+            // The long fall: step off the starting island's rim and look back up at it.
             WorldLayout layout = director.World.Layout;
-            IslandSpec meadow = layout.Find("Meadow");
-            Vector2 outward = (meadow.Center - layout.Find("Steps").Center).normalized;
+            SpotIslands islands = IslandsFor(layout);
+            IslandSpec meadow = islands.Start;
+            Vector2 outward = (meadow.Center - islands.Next.Center).normalized;
             Vector3 air = new Vector3(meadow.Center.x + outward.x * 17f, layout.Spawn.y + 2f, meadow.Center.y + outward.y * 17f);
             Place(air, new Vector3(meadow.Center.x, layout.Spawn.y + 6f, meadow.Center.y), 0f);
             director.Player.Input.HasLookOverride = false;
@@ -450,11 +453,12 @@ namespace TheShift.Testing
             director.AllowPointerPause = false;
             director.BeginClimb();
             yield return new WaitForSeconds(3f);
-            for (int i = 0; i < SpotNames.Length; i++)
+            string[] spots = Spots;
+            for (int i = 0; i < spots.Length; i++)
             {
                 GoToSpot(i);
                 yield return new WaitForSeconds(2.5f);
-                ScreenCapture.CaptureScreenshot(Path.Combine(folder, $"{i + 1:00}-{SpotNames[i]}.png"));
+                ScreenCapture.CaptureScreenshot(Path.Combine(folder, $"{i + 1:00}-{spots[i]}.png"));
                 yield return new WaitForSeconds(0.5f);
             }
 
@@ -468,7 +472,7 @@ namespace TheShift.Testing
             input.OverridePitch = -48f;
             input.MineHeld = true;
             yield return new WaitForSeconds(1.15f);
-            ScreenCapture.CaptureScreenshot(Path.Combine(folder, $"{SpotNames.Length + 1:00}-mining.png"));
+            ScreenCapture.CaptureScreenshot(Path.Combine(folder, $"{spots.Length + 1:00}-mining.png"));
             yield return new WaitForSeconds(0.4f);
             input.MineHeld = false;
             input.Scripted = false;
@@ -494,6 +498,7 @@ namespace TheShift.Testing
             }
             var s = _status;
             s.state = d.State.ToString();
+            s.level = d.World != null && d.World.Layout != null ? d.World.Layout.Level : Levels.Current;
             s.worldReady = d.World != null && d.World.Ready;
             s.buildProgress = d.World != null ? d.World.BuildProgress : 0f;
             s.fps = d.AverageFps;
@@ -553,13 +558,6 @@ namespace TheShift.Testing
             s.botDone = _bot.Done;
             s.botFallTest = _bot.FallTestPassed;
             s.botFailure = _bot.Failure;
-            var boss = d.Boss;
-            s.bossStage = boss != null ? boss.CurrentStage.ToString() : "";
-            s.bossPhase = boss != null ? boss.CurrentPhase.ToString() : "";
-            s.bossHealth = boss != null ? boss.Health : 0f;
-            s.bossLodgers = boss != null ? boss.LodgerCount : 0;
-            s.bossOnDeck = boss != null && boss.PlayerOnDeck;
-            s.bossBot = _bossBot.Phase;
             if (s.vertices == 0 && s.worldReady)
             {
                 s.vertices = d.World.CountMeshVertices();
@@ -584,6 +582,10 @@ namespace TheShift.Testing
                 case "begin":
                     d.AllowPointerPause = false;
                     d.BeginClimb();
+                    break;
+                case "level":
+                    d.AllowPointerPause = false;
+                    d.StartLevel(int.Parse(parts[1], CultureInfo.InvariantCulture));
                     break;
                 case "bot":
                     d.AllowPointerPause = false;
@@ -618,30 +620,6 @@ namespace TheShift.Testing
                 case "nopause":
                     d.AllowPointerPause = false;
                     break;
-                case "boss":
-                    // Stand at the beacon: the summit check starts the encounter.
-                    Vector3 beacon = d.World.Layout.Beacon;
-                    d.Player.Teleport(new Vector3(beacon.x + 1.5f, Mathf.Floor(beacon.y) - 3f + 0.02f, beacon.z + 0.5f), 0f, 0f);
-                    break;
-                case "bossboard":
-                    d.Boss?.DebugBoard();
-                    break;
-                case "bossphase":
-                    d.Boss?.DebugPhase(int.Parse(parts[1], CultureInfo.InvariantCulture));
-                    break;
-                case "bosswin":
-                    d.Boss?.DebugWin();
-                    break;
-                case "bossbot":
-                    d.AllowPointerPause = false;
-                    _bossBot.Begin(null);
-                    break;
-                case "rideauto":
-                    if (d.Boss != null)
-                    {
-                        d.Boss.Ride.Autopilot = true;
-                    }
-                    break;
             }
             Publish();
         }
@@ -652,13 +630,14 @@ namespace TheShift.Testing
             var d = GameDirector.Instance;
             WorldLayout layout = d.World.Layout;
             _spot = index;
-            _spotName = index >= 0 && index < SpotNames.Length ? SpotNames[index] : "";
+            _spotName = index >= 0 && index < Spots.Length ? Spots[index] : "";
             Vector3 beacon = layout.Beacon;
-            IslandSpec steps = layout.Find("Steps");
-            IslandSpec falls = layout.Find("Falls");
-            IslandSpec hollow = layout.Find("Hollow");
-            IslandSpec garden = layout.Find("Garden");
-            IslandSpec meadow = layout.Find("Meadow");
+            SpotIslands islands = IslandsFor(layout);
+            IslandSpec steps = islands.Next;
+            IslandSpec falls = islands.Falls;
+            IslandSpec hollow = islands.Spire;
+            IslandSpec garden = islands.Garden;
+            IslandSpec meadow = islands.Start;
             d.DebugSetTime(0.04f);
             d.DebugAttachCamera();
             switch (index)
@@ -667,34 +646,44 @@ namespace TheShift.Testing
                     Place(layout.Spawn, beacon, -2f);
                     break;
                 case 1:
-                    Place(steps.Checkpoint, Flat(falls.Center, 72f), 0f);
+                    Place(steps.Checkpoint, Flat(falls.Center, falls.Top), 0f);
                     break;
                 case 2:
                 {
                     var wf = layout.Waterfalls[0];
                     Vector3 side = new Vector3(wf.Outward.z, 0, -wf.Outward.x);
                     Vector3 stand = wf.Lip + wf.Outward * 9f + side * 3.5f;
-                    stand.y = d.World.TopSolidY(Mathf.FloorToInt(stand.x), Mathf.FloorToInt(stand.z), 90) + 1.02f;
+                    stand.y = d.World.TopSolidY(Mathf.FloorToInt(stand.x), Mathf.FloorToInt(stand.z), Mathf.Max(90, Mathf.FloorToInt(wf.Lip.y) + 6)) + 1.02f;
                     Place(stand, wf.Lip + Vector3.down * 5f, 0f);
                     break;
                 }
                 case 3:
                 {
                     Vector2 toFalls = (falls.Center - hollow.Center).normalized;
-                    float theta = Mathf.Atan2(toFalls.y, toFalls.x) + 0.45f * 1.3f * Mathf.PI * 2f;
+                    float theta = Mathf.Atan2(toFalls.y, toFalls.x) + 0.45f * islands.SpireTurns * Mathf.PI * 2f;
                     Vector2 dir = new Vector2(Mathf.Cos(theta), Mathf.Sin(theta));
                     Vector3 stand = new Vector3(hollow.Center.x + dir.x * 7.2f, 0, hollow.Center.y + dir.y * 7.2f);
-                    int floor = Mathf.FloorToInt(80 + 0.45f * (hollow.Top - 80));
+                    // The spire's stair starts at the waterfall island's mesa.
+                    int floorY = falls.MesaTop;
+                    int floor = Mathf.FloorToInt(floorY + 0.45f * (hollow.Top - floorY));
                     stand.y = d.World.TopSolidY(Mathf.FloorToInt(stand.x), Mathf.FloorToInt(stand.z), floor + 2) + 1.02f;
-                    Place(stand, new Vector3(hollow.Center.x, 85f, hollow.Center.y), 0f);
+                    // Level 1's spire is short enough to look down into the chamber; level 2's taller one looks up the passage.
+                    Vector3 ahead = new Vector3(-dir.y, 0f, dir.x);
+                    Vector3 caveLook = layout.Level == 2 ? stand + ahead * 6f + Vector3.up * 2.5f : new Vector3(hollow.Center.x, floorY + 5f, hollow.Center.y);
+                    Place(stand, caveLook, 0f);
                     break;
                 }
                 case 4:
                     Place(garden.Checkpoint, beacon + Vector3.up * 8f, 0f);
                     break;
                 case 5:
-                    Place(beacon + new Vector3(4f, -2f, -4f), Flat(meadow.Center, 50f), 0f);
+                {
+                    // Level 1 looks back down to the meadow; level 2's start is too far below, so it looks down the stair to the ruins.
+                    IslandSpec below = layout.Level == 2 ? layout.Find("Ruins") : null;
+                    Vector3 summitLook = below != null ? Flat(below.Center, below.Top) : Flat(meadow.Center, meadow.Top - 2f);
+                    Place(beacon + new Vector3(4f, -2f, -4f), summitLook, 0f);
                     break;
+                }
                 case 6:
                 {
                     Vector2 dir = (meadow.Center - steps.Center).normalized;
@@ -730,12 +719,46 @@ namespace TheShift.Testing
                 }
                 case 8:
                 {
-                    d.Whale.DebugJumpTo(4);
+                    d.Whale.DebugJumpTo(layout.WhaleShotPoint);
                     IslandSpec summitIsland = layout.Find("Summit");
-                    Place(summitIsland.Checkpoint, new Vector3(118f, 166f, 92f), 0f);
+                    Place(summitIsland.Checkpoint, layout.WhaleShotLook, 0f);
+                    break;
+                }
+                case 10:
+                    // Level 2: the sea stacks from the shelf, the terraces behind them.
+                    Place(meadow.Checkpoint, Flat(steps.Center, steps.Top), 0f);
+                    break;
+                case 11:
+                {
+                    // Level 2: back down the drift stones from the garden's rim towards the spire.
+                    Vector2 back = (hollow.Center - garden.Center).normalized;
+                    Vector3 rim = SurfaceNear(garden.Center + back * (garden.Radius - 2.5f), garden.Top + 4);
+                    Place(rim, Flat(hollow.Center, hollow.Top - 4f), 0f);
+                    break;
+                }
+                case 12:
+                {
+                    // Level 2: the broken aqueduct from the last basalt finger to the ruins.
+                    IslandSpec ruins = layout.Find("Ruins");
+                    IslandSpec lastFinger = layout.Find("Finger 3");
+                    Place(lastFinger.Checkpoint, Flat(ruins.Center, ruins.Top), 0f);
+                    break;
+                }
+                case 13:
+                {
+                    // Level 2: the bell ruins and the long broken stair up to the summit.
+                    IslandSpec ruins = layout.Find("Ruins");
+                    Place(ruins.Checkpoint, beacon + Vector3.down * 6f, 0f);
                     break;
                 }
             }
+        }
+
+        private static Vector3 SurfaceNear(Vector2 xz, int fromY)
+        {
+            int x = Mathf.FloorToInt(xz.x);
+            int z = Mathf.FloorToInt(xz.y);
+            return new Vector3(x + 0.5f, GameDirector.Instance.World.TopSolidY(x, z, fromY) + 1.02f, z + 0.5f);
         }
 
         private static Vector3 Flat(Vector2 xz, float y)

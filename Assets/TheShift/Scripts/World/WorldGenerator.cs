@@ -4,39 +4,51 @@ using UnityEngine;
 namespace TheShift.World
 {
     /// <summary>
-    /// Builds the sky islands. The layout is hand-designed (a climb from a low meadow to the summit ruins);
-    /// the shapes, rock strata, caves and planting come from deterministic noise.
+    /// Builds the sky islands of one level. Each layout is hand-designed (level 1 climbs from a low meadow to the
+    /// summit ruins; level 2 is in WorldGenerator.Level2.cs); the shapes, rock strata, caves and planting come from
+    /// deterministic noise.
     /// </summary>
-    public sealed class WorldGenerator
+    public sealed partial class WorldGenerator
     {
         private readonly VoxelVolume _v;
         private readonly WorldLayout _layout = new WorldLayout();
         private readonly int _seed;
+        private readonly int _level;
         private readonly HashSet<int> _carved = new HashSet<int>();
         private readonly List<Vector3Int> _treeSpots = new List<Vector3Int>();
         private readonly HashSet<int> _noDecor = new HashSet<int>();
+        private IslandSpec _startIsland;
 
-        public WorldGenerator(VoxelVolume volume, int seed)
+        public WorldGenerator(VoxelVolume volume, int seed, int level)
         {
             _v = volume;
             _seed = seed;
+            _level = level;
         }
 
         public WorldLayout Generate()
         {
+            _layout.Level = _level;
+            return _level == 2 ? GenerateLevel2() : GenerateLevel1();
+        }
+
+        private WorldLayout GenerateLevel1()
+        {
             DefineIslands();
+            DescribeLevel1();
             foreach (var island in _layout.Islands)
             {
                 FillIsland(_v, island, _seed);
             }
 
-            BuildWaterfallIsland(_layout.Find("Falls"));
-            BuildCrystalSpire(_layout.Find("Hollow"));
+            IslandSpec falls = _layout.Find("Falls");
+            BuildWaterfallIsland(falls);
+            BuildCrystalSpire(_layout.Find("Hollow"), falls, 80, 1.3f);
             BuildDriftStones(_layout.Find("Hollow"), _layout.Find("Garden"));
             BuildSummit(_layout.Find("Summit"));
-            BuildPlankBridge(_layout.Find("Steps"), _layout.Find("Falls"));
-            BuildGrandStair(_layout.Find("Garden"), _layout.Find("Summit"));
-            BuildBridgeRemnants(_layout.Find("Falls"), _layout.Find("Hollow"));
+            BuildPlankBridge(_layout.Find("Steps"), falls, new[] { 6, 15 }, new[] { 3, 4 }, BlockType.Planks);
+            BuildGrandStair(_layout.Find("Garden"), _layout.Find("Summit"), new HashSet<int> { 6, 7, 15, 16, 17, 24 });
+            BuildBridgeRemnants(falls, _layout.Find("Hollow"));
             BuildMeadowDetails(_layout.Find("Meadow"));
 
             foreach (var island in _layout.Islands)
@@ -79,6 +91,48 @@ namespace TheShift.World
             AddWild("Lookout", new Vector2(166, 116), 126, 5, 1, false);
             AddWild("Hermit", new Vector2(28, 192), 112, 6, 1, true);
             AddWild("Shard", new Vector2(92, 196), 150, 4, 0, false);
+        }
+
+        /// <summary>Level 1's island names, hints and the sky whale's paths.</summary>
+        private void DescribeLevel1()
+        {
+            _layout.Banners["Meadow"] = ("The meadow", "Where the climb begins");
+            _layout.Banners["Steps"] = ("Ochre steps", "Layer upon layer of old stone");
+            _layout.Banners["Falls"] = ("The falls", "Water that never reaches the ground");
+            _layout.Banners["Hollow"] = ("Skyglass hollow", "Light grows in the dark");
+            _layout.Banners["Garden"] = ("The hanging garden", "Halfway to the sky");
+            _layout.Banners["Summit"] = ("The summit", "The highest island");
+            _layout.PlaceHints.Add(new PlaceHint { Id = "cave", Island = "Falls", MinHeight = 78f, Text = "Lanterns glow at the mouth of a cave across the gap" });
+
+            // Rises from the clouds south-west of the meadow, swims high over the climb and dives again far to the west.
+            _layout.WhaleLoop = new[]
+            {
+                new Vector3(10, -80, 15),
+                new Vector3(12, 12, 22),
+                new Vector3(24, 70, 72),
+                new Vector3(60, 122, 105),
+                new Vector3(130, 168, 88),
+                new Vector3(192, 145, 78),
+                new Vector3(226, 118, 150),
+                new Vector3(204, 150, 232),
+                new Vector3(120, 188, 240),
+                new Vector3(52, 140, 232),
+                new Vector3(-40, 62, 240),
+                new Vector3(-36, -80, 60)
+            };
+            // Crosses the title view above the lettering, threading between the falls and the hollow.
+            _layout.WhaleTitlePath = new[]
+            {
+                new Vector3(-40, 116, 205),
+                new Vector3(18, 116, 158),
+                new Vector3(86, 113, 96),
+                new Vector3(160, 108, 50),
+                new Vector3(230, 100, 0),
+                new Vector3(320, 80, 200),
+                new Vector3(0, 70, 330)
+            };
+            _layout.WhaleShotPoint = 4;
+            _layout.WhaleShotLook = new Vector3(118f, 166f, 92f);
         }
 
         private void AddWild(string name, Vector2 center, int top, float radius, int trees, bool waterfall)
@@ -143,16 +197,16 @@ namespace TheShift.World
             if (s.Style == IslandStyle.Waterfall)
             {
                 // A raised mesa on the side facing the crystal spire, with one ledge part way up.
-                Vector2 mesaDir = new Vector2(0.68f, 0.73f);
+                Vector2 mesaDir = s.MesaDir;
                 float m = d > 0.01f ? (dx * mesaDir.x + dz * mesaDir.y) / s.Radius : 0f;
                 m += Noise.Perlin2(wx * 0.18f, wz * 0.18f, sd + 3) * 0.12f;
                 if (m > 0.22f)
                 {
-                    h = 80f + Noise.Perlin2(wx * 0.2f, wz * 0.2f, sd + 9) * 0.8f;
+                    h = s.MesaTop + Noise.Perlin2(wx * 0.2f, wz * 0.2f, sd + 9) * 0.8f;
                 }
                 else if (m > 0.08f)
                 {
-                    h = 73f;
+                    h = s.LedgeTop;
                 }
             }
 
@@ -356,6 +410,7 @@ namespace TheShift.World
             int top = TopSolid(cx, cz);
             _layout.Spawn = new Vector3(cx + 0.5f, top + 1.02f, cz + 0.5f);
             s.Checkpoint = _layout.Spawn;
+            _startIsland = s;
             for (int dx = -2; dx <= 2; dx++)
             {
                 for (int dz = -2; dz <= 2; dz++)
@@ -414,12 +469,12 @@ namespace TheShift.World
 
         private void BuildWaterfallIsland(IslandSpec s)
         {
-            Vector2 mesaDir = new Vector2(0.68f, 0.73f).normalized;
+            Vector2 mesaDir = s.MesaDir.normalized;
             Vector2 c = s.Center;
 
             // Upper pool on the mesa.
             Vector2 pool = c + mesaDir * 8.5f;
-            int poolTop = 80;
+            int poolTop = s.MesaTop;
             CarvePool(pool, 3.2f, poolTop, 2);
 
             // Stream from the pool back toward the island centre, to the mesa lip.
@@ -608,12 +663,11 @@ namespace TheShift.World
         private Vector2 _hollowEntranceOuter;
         private readonly List<Vector3> _spiralPath = new List<Vector3>();
 
-        private void BuildCrystalSpire(IslandSpec s)
+        /// <summary>A spire with a cave mouth facing the island it is reached from, and a spiral ramp up inside.</summary>
+        private void BuildCrystalSpire(IslandSpec s, IslandSpec from, int floorY, float turns)
         {
-            IslandSpec falls = _layout.Find("Falls");
             Vector2 c = s.Center;
-            Vector2 toFalls = (falls.Center - c).normalized;
-            const int floorY = 80;
+            Vector2 toFalls = (from.Center - c).normalized;
             const float spiralRadius = 7.2f;
             int top = s.Top;
 
@@ -629,9 +683,8 @@ namespace TheShift.World
             }
             _hollowEntranceOuter = c + toFalls * (s.Radius + 1f);
 
-            // Spiral ramp climbing 1.3 turns to the top.
+            // Spiral ramp climbing to the top.
             float theta0 = Mathf.Atan2(toFalls.y, toFalls.x);
-            const float turns = 1.3f;
             float totalAngle = turns * Mathf.PI * 2f;
             _spiralPath.Clear();
             for (float a = 0f; a <= totalAngle; a += 0.02f)
@@ -825,7 +878,8 @@ namespace TheShift.World
 
         // ------------------------------------------------------------------ connectors
 
-        private void BuildPlankBridge(IslandSpec from, IslandSpec to)
+        /// <summary>A three-wide bridge between two islands, with broken stretches (start along it, and length) to fill.</summary>
+        private void BuildPlankBridge(IslandSpec from, IslandSpec to, int[] gapsFrom, int[] gapsLen, BlockType deck)
         {
             Vector2 dir = (to.Center - from.Center).normalized;
             Vector3Int a = FindEdge(from.Center, dir, from.Top, 2);
@@ -836,8 +890,6 @@ namespace TheShift.World
             Vector2 side = new Vector2(-dir.y, dir.x);
             int steps = Mathf.CeilToInt(length * 2f);
             int rise = b.y - a.y;
-            int[] gapsFrom = { 6, 15 };
-            int[] gapsLen = { 3, 4 };
             for (int i = 0; i <= steps; i++)
             {
                 float t = (float)i / steps;
@@ -857,13 +909,13 @@ namespace TheShift.World
                     Vector2 q = p + side * s;
                     int x = Mathf.FloorToInt(q.x);
                     int z = Mathf.FloorToInt(q.y);
-                    if (_v.IsSolid(x, y, z) && _v.Get(x, y, z) != BlockType.Planks)
+                    if (_v.IsSolid(x, y, z) && _v.Get(x, y, z) != deck)
                     {
                         continue;
                     }
                     if (!gap)
                     {
-                        _v.SetRaw(x, y, z, BlockType.Planks);
+                        _v.SetRaw(x, y, z, deck);
                         _v.SetRaw(x, y + 1, z, BlockType.Air);
                         _v.SetRaw(x, y + 2, z, BlockType.Air);
                         Protect(x, y + 1, z);
@@ -900,7 +952,7 @@ namespace TheShift.World
         {
             // Two rotten plank stubs either side of the gap between the mesa and the cave: an old bridge used to be here.
             Vector2 dir = (to.Center - from.Center).normalized;
-            Vector3Int edge = FindEdge(from.Center + new Vector2(0.68f, 0.73f).normalized * 6f, dir, 80, 1);
+            Vector3Int edge = FindEdge(from.Center + from.MesaDir.normalized * 6f, dir, from.MesaTop, 1);
             _mesaEdge = new Vector3(edge.x + 0.5f, edge.y + 1, edge.z + 0.5f);
             for (int i = 1; i <= 2; i++)
             {
@@ -913,9 +965,9 @@ namespace TheShift.World
                 Vector2 p = mouth - dir * i;
                 int x = Mathf.FloorToInt(p.x);
                 int z = Mathf.FloorToInt(p.y);
-                if (!_v.IsSolid(x, 80, z))
+                if (!_v.IsSolid(x, from.MesaTop, z))
                 {
-                    _v.SetRaw(x, 80, z, BlockType.Planks);
+                    _v.SetRaw(x, from.MesaTop, z, BlockType.Planks);
                 }
             }
             PlaceLantern(edge.x - Mathf.RoundToInt(dir.y * 2), edge.y + 1, edge.z + Mathf.RoundToInt(dir.x * 2), 1);
@@ -960,7 +1012,7 @@ namespace TheShift.World
         private Vector3 _stairStart;
         private Vector3 _stairEnd;
 
-        private void BuildGrandStair(IslandSpec from, IslandSpec to)
+        private void BuildGrandStair(IslandSpec from, IslandSpec to, HashSet<int> missing)
         {
             // An old ruined stair in two straight flights with a landing, so it can be walked (and rebuilt) square on.
             Vector2 dir = (to.Center - from.Center).normalized;
@@ -982,7 +1034,6 @@ namespace TheShift.World
             }
             int rise = Mathf.Max(0, b.y - a.y);
             int n = path.Count;
-            var missing = new HashSet<int> { 6, 7, 15, 16, 17, 24 };
             int cornerY = a.y;
             for (int i = 0; i < n; i++)
             {
@@ -1181,7 +1232,7 @@ namespace TheShift.World
                         crowded = true;
                     }
                 }
-                if (s.Name == "Meadow" && (new Vector2(x - s.Center.x, z - s.Center.y).magnitude < 7f || Vector2.Dot(new Vector2(x - s.Center.x, z - s.Center.y).normalized, (_layout.Find("Summit").Center - s.Center).normalized) > 0.2f))
+                if (s == _startIsland && (new Vector2(x - s.Center.x, z - s.Center.y).magnitude < 7f || Vector2.Dot(new Vector2(x - s.Center.x, z - s.Center.y).normalized, (_layout.Find("Summit").Center - s.Center).normalized) > 0.2f))
                 {
                     crowded = true;
                 }

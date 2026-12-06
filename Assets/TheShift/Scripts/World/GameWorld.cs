@@ -50,7 +50,7 @@ namespace TheShift.World
         public void Initialise()
         {
             Volume = new VoxelVolume(GameConfig.WorldSizeX, GameConfig.WorldSizeY, GameConfig.WorldSizeZ);
-            var generator = new WorldGenerator(Volume, GameConfig.WorldSeed);
+            var generator = new WorldGenerator(Volume, GameConfig.WorldSeed, Levels.Current);
             Layout = generator.Generate();
 
             Shader.SetGlobalTexture("_ShiftBlockTex", BlockTextureFactory.CreateBlockArray());

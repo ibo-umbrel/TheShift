@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using TheShift.Audio;
 using TheShift.World;
 using UnityEngine;
@@ -9,7 +8,6 @@ namespace TheShift.Player
     /// <summary>
     /// First-person movement against the voxel grid: walking, jumping with coyote time and buffering,
     /// automatic one-block step-ups, careful edge walking while sneaking, swimming, and camera feel.
-    /// The player can also stand on moving ground (an <see cref="IPlayerFrame"/>), such as the sky whale's back.
     /// </summary>
     public sealed class PlayerController : MonoBehaviour
     {
@@ -34,12 +32,6 @@ namespace TheShift.Player
         public float AirTime { get; private set; }
 
         public Vector3 Position => transform.position;
-        /// <summary>The moving ground the player is standing on, or null on the islands.</summary>
-        public IPlayerFrame Frame { get; private set; }
-        /// <summary>Moving ground the player is not standing on but still bumps into, such as the whale waiting at the summit.</summary>
-        public IPlayerFrame Obstacle { get; set; }
-        /// <summary>Feet position in the frame's grid while on moving ground, otherwise in the world.</summary>
-        public Vector3 LocalPosition => Frame != null ? _local : transform.position;
         public Vector3 EyePosition => CameraRig.position;
         public Vector3 LookDirection => CameraRig.forward;
 
@@ -54,9 +46,6 @@ namespace TheShift.Player
         private float _bobPhase;
         private float _bobAmount;
         private float _footDistance;
-        private float _safeTimer;
-        private Vector3 _local;
-        private readonly List<(float time, Vector3 position)> _safeHistory = new List<(float, Vector3)>();
 
         private const float HalfWidth = GameConfig.PlayerWidth * 0.5f;
         private const float Height = GameConfig.PlayerHeight;
@@ -84,7 +73,6 @@ namespace TheShift.Player
 
         public void Teleport(Vector3 feet, float yaw, float pitch)
         {
-            Frame = null;
             transform.position = feet;
             Velocity = Vector3.zero;
             Yaw = yaw;
@@ -94,84 +82,28 @@ namespace TheShift.Player
             ApplyView(0f);
         }
 
-        /// <summary>Steps onto moving ground, keeping the current momentum and view direction.</summary>
-        public void AttachFrame(IPlayerFrame frame)
+        /// <summary>
+        /// Puts the player at a spot as if the climb had just begun there: no motion, jump timing, landing dip,
+        /// shake or field-of-view change is carried over from what happened before (used after a fall).
+        /// </summary>
+        public void ResetTo(Vector3 feet, float yaw, float pitch)
         {
-            if (frame == null || Frame == frame)
+            Grounded = false;
+            _coyote = 0f;
+            _jumpBuffer = 0f;
+            _landDip = 0f;
+            _landDipVelocity = 0f;
+            _bobAmount = 0f;
+            _footDistance = 0f;
+            ShakeAmount = 0f;
+            ExtraFov = 0f;
+            PitchBias = 0f;
+            TerminalVelocity = GameConfig.TerminalVelocity;
+            if (Camera != null)
             {
-                return;
+                Camera.fieldOfView = GameConfig.FieldOfView;
             }
-            Quaternion toLocal = Quaternion.Inverse(frame.Rotation);
-            _local = frame.WorldToLocal(transform.position);
-            Velocity = toLocal * (Velocity - frame.PointVelocity(_local));
-            Yaw = HeadingOf(toLocal * (Quaternion.Euler(0, Yaw, 0) * Vector3.forward), Yaw);
-            Frame = frame;
-            ApplyView(0f);
-        }
-
-        /// <summary>Puts the player on moving ground at a point of its grid, at rest.</summary>
-        public void TeleportOnFrame(IPlayerFrame frame, Vector3 local, float yaw, float pitch)
-        {
-            Frame = frame;
-            _local = local;
-            transform.position = frame.LocalToWorld(local);
-            Velocity = Vector3.zero;
-            Yaw = yaw;
-            Pitch = pitch;
-            _stepSmooth = 0f;
-            AirTime = 0f;
-            ApplyView(0f);
-        }
-
-        /// <summary>Leaves moving ground, carrying its velocity into the world.</summary>
-        public void DetachFrame()
-        {
-            if (Frame == null)
-            {
-                return;
-            }
-            Vector3 world = Frame.LocalToWorld(_local);
-            Velocity = Frame.Rotation * Velocity + Frame.PointVelocity(_local);
-            Yaw = HeadingOf(Frame.Rotation * (Quaternion.Euler(0, Yaw, 0) * Vector3.forward), Yaw);
-            Frame = null;
-            transform.position = world;
-            ApplyView(0f);
-        }
-
-        /// <summary>A shove in the space the player moves in (the frame's, on moving ground), such as a knockback.</summary>
-        public void AddImpulse(Vector3 velocity)
-        {
-            Velocity += velocity;
-            if (velocity.y > 0f)
-            {
-                Grounded = false;
-            }
-        }
-
-        private static float HeadingOf(Vector3 direction, float fallback)
-        {
-            direction.y = 0f;
-            return direction.sqrMagnitude < 1e-4f ? fallback : Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg;
-        }
-
-        private bool SolidAt(int x, int y, int z)
-        {
-            if (Frame != null)
-            {
-                return Frame.IsSolid(x, y, z);
-            }
-            return _world.IsSolid(x, y, z) || ObstacleAt(x, y, z);
-        }
-
-        /// <summary>Whether this world cell lies in a solid block of the obstacle's grid, sampled at the cell's centre.</summary>
-        public bool ObstacleAt(int x, int y, int z)
-        {
-            if (Obstacle == null)
-            {
-                return false;
-            }
-            Vector3 local = Obstacle.WorldToLocal(new Vector3(x + 0.5f, y + 0.5f, z + 0.5f));
-            return Obstacle.IsSolid(Mathf.FloorToInt(local.x), Mathf.FloorToInt(local.y), Mathf.FloorToInt(local.z));
+            Teleport(feet, yaw, pitch);
         }
 
         private void Update()
@@ -202,18 +134,9 @@ namespace TheShift.Player
             ApplyView(dt);
         }
 
-        private void LateUpdate()
-        {
-            // Moving ground may have moved after this player's Update: follow it so the view never lags a frame.
-            if (Frame != null)
-            {
-                transform.SetPositionAndRotation(Frame.LocalToWorld(_local), Frame.Rotation * Quaternion.Euler(0, Yaw, 0));
-            }
-        }
-
         private void Simulate(float dt)
         {
-            Vector3 pos = Frame != null ? _local : transform.position;
+            Vector3 pos = transform.position;
             // Safety net: never stay embedded in a block, whatever put the player there.
             for (int k = 0; k < 3 && Collides(pos); k++)
             {
@@ -242,11 +165,6 @@ namespace TheShift.Player
             Vector3 wish = (yawRot * new Vector3(move.x, 0, move.y)) * speed;
             Vector3 horizontal = new Vector3(Velocity.x, 0, Velocity.z);
             float accel = Grounded ? GameConfig.GroundAcceleration : GameConfig.AirAcceleration;
-            if (Frame != null && Grounded && !sneaking)
-            {
-                // Slick footing (a rolling whale): the feet barely hold unless the player grips by sneaking.
-                accel *= Mathf.Lerp(0.12f, 1f, Frame.Grip);
-            }
             horizontal = Vector3.MoveTowards(horizontal, wish, accel * dt);
             Velocity.x = horizontal.x;
             Velocity.z = horizontal.z;
@@ -269,19 +187,7 @@ namespace TheShift.Player
                     Grounded = false;
                     AudioManager.Instance?.Play(SoundId.Jump, 0.25f);
                 }
-                if (Frame != null)
-                {
-                    // Gravity seen from tilted ground pulls sideways too, and the frame may push (the wind of a dive).
-                    Vector3 gravity = Quaternion.Inverse(Frame.Rotation) * (Vector3.down * GameConfig.Gravity);
-                    Vector3 push = Frame.Push * (sneaking && Grounded ? 0.25f : 1f);
-                    Velocity.x += (gravity.x + push.x) * dt;
-                    Velocity.z += (gravity.z + push.z) * dt;
-                    Velocity.y = Mathf.Max(Velocity.y + (gravity.y + push.y) * dt, -TerminalVelocity);
-                }
-                else
-                {
-                    Velocity.y = Mathf.Max(Velocity.y - GameConfig.Gravity * dt, -TerminalVelocity);
-                }
+                Velocity.y = Mathf.Max(Velocity.y - GameConfig.Gravity * dt, -TerminalVelocity);
             }
 
             bool wasGrounded = Grounded;
@@ -301,15 +207,7 @@ namespace TheShift.Player
                 Grounded = false;
             }
 
-            if (Frame != null)
-            {
-                _local = pos;
-                transform.position = Frame.LocalToWorld(pos);
-            }
-            else
-            {
-                transform.position = pos;
-            }
+            transform.position = pos;
             AirTime = Grounded ? 0f : AirTime + dt;
 
             if (Grounded && !wasGrounded && impact > 4f)
@@ -332,8 +230,6 @@ namespace TheShift.Player
                 }
             }
             _bobAmount = Mathf.MoveTowards(_bobAmount, Grounded && walked > 0.001f ? 1f : 0f, dt * 5f);
-
-            TrackSafeGround(pos, dt);
         }
 
         private void OnLanded(float impact)
@@ -355,12 +251,6 @@ namespace TheShift.Player
 
         private void PlayFootstep(Vector3 pos, float volume)
         {
-            if (Frame != null)
-            {
-                // The whale's back: hide, moss and crust underfoot.
-                AudioManager.Instance?.Play(SoundId.FootSoft, volume, 0.15f, 0.85f);
-                return;
-            }
             Vector3Int below = Vector3Int.FloorToInt(pos + Vector3.down * 0.1f);
             BlockType type = _world.GetBlock(below);
             if (type == BlockType.Air)
@@ -376,51 +266,10 @@ namespace TheShift.Player
             AudioManager.Instance?.Play(AudioManager.FootFor(material), volume, 0.12f);
         }
 
-        private void TrackSafeGround(Vector3 pos, float dt)
-        {
-            _safeTimer -= dt;
-            if (!Grounded || InWater || _safeTimer > 0f || Frame != null)
-            {
-                return;
-            }
-            _safeTimer = 0.4f;
-            if (!_world.IsSolid(Mathf.FloorToInt(pos.x), Mathf.FloorToInt(pos.y - 0.1f), Mathf.FloorToInt(pos.z)))
-            {
-                return;
-            }
-            _safeHistory.Add((Time.time, pos));
-            if (_safeHistory.Count > 40)
-            {
-                _safeHistory.RemoveAt(0);
-            }
-        }
-
-        /// <summary>Where to put the player back after a fall: solid ground from a few seconds before it began.</summary>
-        public Vector3 SafeRespawnPoint(float fallStartTime, Vector3 fallback)
-        {
-            for (int i = _safeHistory.Count - 1; i >= 0; i--)
-            {
-                if (_safeHistory[i].time < fallStartTime - 2.2f)
-                {
-                    return _safeHistory[i].position;
-                }
-            }
-            return _safeHistory.Count > 0 ? _safeHistory[0].position : fallback;
-        }
-
-        public void ClearSafeHistory()
-        {
-            _safeHistory.Clear();
-        }
-
         // ---------------------------------------------------------------- collision
 
         private bool IsWater(Vector3 p)
         {
-            if (Frame != null)
-            {
-                return false;
-            }
             return _world.GetBlock(Vector3Int.FloorToInt(p)) == BlockType.Water;
         }
 
@@ -438,7 +287,7 @@ namespace TheShift.Player
                 {
                     for (int z = z0; z <= z1; z++)
                     {
-                        if (SolidAt(x, y, z))
+                        if (_world.IsSolid(x, y, z))
                         {
                             return true;
                         }
@@ -459,7 +308,7 @@ namespace TheShift.Player
             {
                 for (int z = z0; z <= z1; z++)
                 {
-                    if (SolidAt(x, y, z))
+                    if (_world.IsSolid(x, y, z))
                     {
                         return true;
                     }
@@ -561,7 +410,7 @@ namespace TheShift.Player
 
         private void ApplyView(float dt)
         {
-            transform.rotation = Frame != null ? Frame.Rotation * Quaternion.Euler(0, Yaw, 0) : Quaternion.Euler(0, Yaw, 0);
+            transform.rotation = Quaternion.Euler(0, Yaw, 0);
 
             _stepSmooth = Mathf.Lerp(_stepSmooth, 0f, 1f - Mathf.Exp(-14f * dt));
             // Landing dip is a damped spring.

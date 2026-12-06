@@ -52,21 +52,8 @@ namespace TheShift.UI
 
         private RectTransform _crosshair;
         private float _visible;
-        private readonly System.Collections.Generic.List<GameObject> _climbWidgets = new System.Collections.Generic.List<GameObject>();
 
         public bool Visible { get; set; }
-
-        /// <summary>The climb's own widgets (hotbar, compass, altitude). The boss fight hides them to clear the view.</summary>
-        public bool ShowClimbWidgets
-        {
-            set
-            {
-                foreach (var widget in _climbWidgets)
-                {
-                    widget.SetActive(value);
-                }
-            }
-        }
 
         public void Build(Transform canvas, PlayerController player, PlayerInteraction interaction, Vector3 goal, float startHeight)
         {
@@ -115,7 +102,6 @@ namespace TheShift.UI
             float total = n * SlotSize + (n - 1) * SlotGap;
             var bar = UIFactory.Rect("Hotbar", root, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0, 26f), new Vector2(total + 36f, SlotSize + 30f));
             UIFactory.Panel(bar, PanelKind.Stone, new Color(1f, 1f, 1f, 0.94f));
-            _climbWidgets.Add(bar.gameObject);
             for (int i = 0; i < n; i++)
             {
                 float x = -total * 0.5f + SlotSize * 0.5f + i * (SlotSize + SlotGap);
@@ -134,14 +120,12 @@ namespace TheShift.UI
             }
             _selectedName = UIFactory.Label("Selected name", root, new Vector2(0.5f, 0f), new Vector2(0, SlotSize + 82f), new Vector2(600f, 30f), "", 3f, UIArt.Cream, TextAlign.Center, true);
             _selectedName.ShadowColor = new Color(0.1f, 0.05f, 0.02f, 0.9f);
-            _climbWidgets.Add(_selectedName.gameObject);
         }
 
         private void BuildCompass(RectTransform root)
         {
             var ribbon = UIFactory.Rect("Compass", root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -20f), new Vector2(660f, 60f));
             UIFactory.Panel(ribbon, PanelKind.Ribbon, Color.white);
-            _climbWidgets.Add(ribbon.gameObject);
             var window = UIFactory.Rect("Window", ribbon, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(480f, 50f));
             window.gameObject.AddComponent<RectMask2D>();
             _compassStrip = window;
@@ -157,14 +141,12 @@ namespace TheShift.UI
             UIFactory.Image(_goalMarker, UIArt.Star, Color.white);
             _goalText = UIFactory.Label("Goal", root, new Vector2(0.5f, 1f), new Vector2(0, -102f), new Vector2(700f, 30f), "", 2f, UIArt.Cream, TextAlign.Center, true);
             _goalText.ShadowColor = new Color(0.1f, 0.05f, 0.02f, 0.9f);
-            _climbWidgets.Add(_goalText.gameObject);
         }
 
         private void BuildGauge(RectTransform root)
         {
             _gaugeHeight = 300f;
             var tube = UIFactory.Rect("Altitude", root, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-46f, 40f), new Vector2(36f, _gaugeHeight));
-            _climbWidgets.Add(tube.gameObject);
             var fillArea = UIFactory.Rect("Fill area", tube, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0, 18f), new Vector2(18f, _gaugeHeight - 36f));
             _gaugeFill = UIFactory.Rect("Fill", fillArea, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), Vector2.zero, new Vector2(18f, 0f));
             UIFactory.Image(_gaugeFill, UIArt.Solid, new Color(1f, 0.72f, 0.38f, 0.9f));
@@ -175,7 +157,6 @@ namespace TheShift.UI
             UIFactory.Image(_gaugeMarker, UIArt.Solid, UIArt.Cream);
             _gaugeText = UIFactory.Label("Height", root, new Vector2(1f, 0.5f), new Vector2(-64f, 40f - _gaugeHeight * 0.5f - 26f), new Vector2(120f, 24f), "", 2f, UIArt.Cream, TextAlign.Center, true);
             _gaugeText.ShadowColor = new Color(0.1f, 0.05f, 0.02f, 0.9f);
-            _climbWidgets.Add(_gaugeText.gameObject);
         }
 
         private void BuildHint(RectTransform root)

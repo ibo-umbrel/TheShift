@@ -12,27 +12,7 @@ namespace TheShift.EditorTools
     /// </summary>
     public static class ModelPreview
     {
-        private static readonly string[] Models = { "Whale", "Tuft", "Pickaxe", "WhaleGreat", "WhaleBlight", "Parasite", "Tentacle", "Lodger", "BroodSac", "Rider" };
-
-        private static (string child, string parent)[] ChainFor(string name)
-        {
-            switch (name)
-            {
-                case "Whale":
-                case "WhaleGreat":
-                    return ModelRig.Whale;
-                case "Parasite":
-                    return ModelRig.Parasite;
-                case "Tentacle":
-                    return ModelRig.Tentacle;
-                case "Lodger":
-                    return ModelRig.Lodger;
-                case "Rider":
-                    return ModelRig.Rider;
-                default:
-                    return ModelRig.Tuft;
-            }
-        }
+        private static readonly string[] Models = { "Whale", "Tuft", "Pickaxe" };
 
         [MenuItem("The Shift/Preview models")]
         public static void Run()
@@ -76,7 +56,7 @@ namespace TheShift.EditorTools
                     continue;
                 }
                 var go = Object.Instantiate(prefab);
-                ModelRig.Rebuild(go.transform, ChainFor(name));
+                ModelRig.Rebuild(go.transform, name == "Whale" ? ModelRig.Whale : ModelRig.Tuft);
                 foreach (var r in go.GetComponentsInChildren<Renderer>())
                 {
                     r.sharedMaterial = material;

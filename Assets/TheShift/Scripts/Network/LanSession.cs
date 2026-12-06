@@ -34,6 +34,8 @@ namespace TheShift.Network
 
         /// <summary>Why the last game ended, shown on the title screen after it reloads.</summary>
         public static string LastDisconnectReason;
+        /// <summary>A world picked from the list that is on another level: joined once the reload has built that level.</summary>
+        public static IPEndPoint PendingJoin;
 
         private sealed class Peer
         {
@@ -352,7 +354,7 @@ namespace TheShift.Network
             if (now >= _nextAnnounce)
             {
                 _nextAnnounce = now + 1f;
-                _announcer.Announce(HostPort, LocalName, PlayerCount, GameConfig.LanMaxPlayers);
+                _announcer.Announce(HostPort, LocalName, PlayerCount, GameConfig.LanMaxPlayers, _world.Layout.Level);
             }
             if (now >= _nextSync)
             {
@@ -381,7 +383,7 @@ namespace TheShift.Network
                         return;
                     }
                     _host = new LanConnection(_connecting);
-                    _host.Send(new PacketWriter(LanMessage.Hello).Int(LanProtocol.Version).String(LocalName).ToFrame());
+                    _host.Send(new PacketWriter(LanMessage.Hello).Int(LanProtocol.Version).String(LocalName).Int(_world.Layout.Level).ToFrame());
                 }
                 else if (Time.unscaledTime - _connectStarted > ConnectTimeout)
                 {
@@ -483,6 +485,12 @@ namespace TheShift.Network
             if (version != LanProtocol.Version)
             {
                 Reject(peer, "That world runs a different version of the game");
+                return;
+            }
+            int level = reader.Int();
+            if (level != _world.Layout.Level)
+            {
+                Reject(peer, $"That world is on level {_world.Layout.Level}. Pick it from the list to switch levels and join");
                 return;
             }
             if (PlayerCount >= GameConfig.LanMaxPlayers)
