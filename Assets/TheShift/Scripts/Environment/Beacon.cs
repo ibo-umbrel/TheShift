@@ -65,6 +65,18 @@ namespace TheShift.Environment
             r.receiveShadows = false;
         }
 
+        /// <summary>Moves the column to the next level's summit, at its normal strength.</summary>
+        public void MoveTo(Vector3 position)
+        {
+            Position = position;
+            transform.position = position;
+            _flare = 0f;
+            _core.SetFloat("_Intensity", 2.2f);
+            var emission = _motes.emission;
+            emission.rateOverTime = 26f;
+            _motes.Clear();
+        }
+
         /// <summary>Called when the player reaches the summit: the light surges.</summary>
         public void Flare()
         {

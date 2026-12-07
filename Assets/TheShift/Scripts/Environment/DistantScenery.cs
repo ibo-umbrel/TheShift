@@ -6,22 +6,27 @@ namespace TheShift.Environment
 {
     /// <summary>
     /// Islands far beyond the playable area that give every view a background layer. Built at double block
-    /// scale and meshed once; fog melts them into the sky.
+    /// scale and meshed once; fog melts them into the sky. Each level has its own ring around its region, in its
+    /// own materials (green and stone for the sunset meadows, snow-capped basalt for the rime spindle), parented to
+    /// the level's scenery so it goes when the level unloads.
     /// </summary>
     public sealed class DistantScenery : MonoBehaviour
     {
-        public IEnumerator Build(GameWorld world, float frameBudget)
+        public IEnumerator Build(GameWorld world, LevelRegion region, float frameBudget)
         {
             var mesher = new ChunkMesher();
-            Vector2 worldCenter = new Vector2(GameConfig.WorldSizeX * 0.5f, GameConfig.WorldSizeZ * 0.5f);
+            Bounds bounds = region.WorldBounds;
+            Vector2 worldCenter = new Vector2(bounds.center.x, bounds.center.z);
+            bool frost = region.Definition.sky == "Frost";
+            int seedBase = region.Level == 1 ? 0 : region.Level * 97;
             const int count = 22;
             float frameStart = Time.realtimeSinceStartup;
             for (int i = 0; i < count; i++)
             {
-                float angle = (i + Noise.Hash01(i, 0, 0, 501) * 0.6f) / count * Mathf.PI * 2f;
-                float distance = 230f + Noise.Hash01(i, 1, 0, 501) * 380f;
+                float angle = (i + Noise.Hash01(i + seedBase, 0, 0, 501) * 0.6f) / count * Mathf.PI * 2f;
+                float distance = 230f + Noise.Hash01(i + seedBase, 1, 0, 501) * 380f;
                 float scale = distance > 380f ? 3f : 2f;
-                float radius = 6f + Noise.Hash01(i, 2, 0, 501) * 10f;
+                float radius = 6f + Noise.Hash01(i + seedBase, 2, 0, 501) * 10f;
                 int top = (int)(radius * 2.6f + 4);
                 int size = Mathf.CeilToInt(radius * 2.8f) + 4;
                 int height = top + 4 + (int)(radius * 2.2f);
@@ -32,18 +37,25 @@ namespace TheShift.Environment
                     Center = new Vector2(size * 0.5f, size * 0.5f),
                     Top = top,
                     Radius = radius,
-                    Depth = radius * (1.6f + Noise.Hash01(i, 3, 0, 501) * 1.2f),
-                    Profile = 1.2f + Noise.Hash01(i, 4, 0, 501),
+                    Depth = radius * (1.6f + Noise.Hash01(i + seedBase, 3, 0, 501) * 1.2f),
+                    Profile = 1.2f + Noise.Hash01(i + seedBase, 4, 0, 501),
                     Hills = 1.5f,
                     Style = i % 5 == 0 ? IslandStyle.Stone : IslandStyle.Wild,
-                    Seed = 900 + i
+                    Seed = 900 + i + seedBase
                 };
                 WorldGenerator.FillIsland(volume, spec, GameConfig.WorldSeed);
-                AddTrees(volume, spec, i);
+                if (frost)
+                {
+                    Freeze(volume);
+                }
+                else
+                {
+                    AddTrees(volume, spec, i);
+                }
                 volume.RebuildEmittersAndHeight();
                 mesher.Build(volume, Vector3Int.zero, new Vector3Int(volume.SizeX, volume.SizeY, volume.SizeZ));
 
-                float elevation = Mathf.Lerp(-30f, 190f, Noise.Hash01(i, 5, 0, 501));
+                float elevation = region.Origin.y + Mathf.Lerp(-30f, 190f, Noise.Hash01(i + seedBase, 5, 0, 501));
                 Vector3 position = new Vector3(worldCenter.x + Mathf.Cos(angle) * distance, elevation, worldCenter.y + Mathf.Sin(angle) * distance);
                 var go = new GameObject(spec.Name);
                 go.transform.SetParent(transform, false);
@@ -57,6 +69,33 @@ namespace TheShift.Environment
                 {
                     yield return null;
                     frameStart = Time.realtimeSinceStartup;
+                }
+            }
+        }
+
+        /// <summary>Turns an island into snow-capped basalt with ice seams, the rime spindle's materials.</summary>
+        private static void Freeze(VoxelVolume v)
+        {
+            for (int x = 0; x < v.SizeX; x++)
+            {
+                for (int z = 0; z < v.SizeZ; z++)
+                {
+                    bool top = true;
+                    for (int y = v.SizeY - 1; y >= 0; y--)
+                    {
+                        BlockType b = v.Get(x, y, z);
+                        if (b == BlockType.Air)
+                        {
+                            continue;
+                        }
+                        if (!Blocks.IsSolid(b))
+                        {
+                            v.SetRaw(x, y, z, BlockType.Air);
+                            continue;
+                        }
+                        v.SetRaw(x, y, z, top ? BlockType.Snow : (y % 7 == 0 ? BlockType.PackedIce : BlockType.Basalt));
+                        top = false;
+                    }
                 }
             }
         }

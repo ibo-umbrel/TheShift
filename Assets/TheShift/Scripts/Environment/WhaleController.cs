@@ -131,6 +131,14 @@ namespace TheShift.Environment
             _nextCall = Time.time + 12f;
         }
 
+        /// <summary>Takes up a new level's loop and title path, starting below the clouds as at the start of a climb.</summary>
+        public void UseLevel(WorldLayout layout)
+        {
+            _loopPoints = layout.WhaleLoop;
+            _titlePoints = layout.WhaleTitlePath;
+            UseGamePath();
+        }
+
         /// <summary>How far along its loop the whale is, so guests on a LAN game see it in the same place.</summary>
         public float PathDistance
         {

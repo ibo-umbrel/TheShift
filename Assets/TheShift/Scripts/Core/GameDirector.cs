@@ -20,13 +20,38 @@ namespace TheShift
         Title,
         Playing,
         Paused,
+        /// <summary>The summit cutscene between two levels, while the next level streams in.</summary>
+        Cutscene,
         Ending,
         Exploring
     }
 
+    /// <summary>What happened during the last move from one level to the next, for the automated playtests.</summary>
+    public sealed class LevelTransitionReport
+    {
+        public int FromLevel;
+        public int ToLevel;
+        public int UnloadedLevel;
+        public float CutsceneStart;
+        public float LoadStart;
+        public float LoadEnd;
+        public float CutsceneEnd;
+        public int LoadFrames;
+        public float LoadWorstFrameMs;
+        public float LongestStepMs;
+        public Vector3 Finish;
+        public Vector3 Resume;
+        public string LevelsAfterLoad = "";
+        public string LevelsAfterUnload = "";
+        public bool LoadedDuringCutscene => LoadStart >= CutsceneStart && LoadEnd > LoadStart && CutsceneEnd >= LoadEnd;
+        public float ResumeOffset => Vector3.Distance(Finish, Resume);
+    }
+
     /// <summary>
-    /// Builds the whole game in code and runs its flow: title, the climb of the chosen level, pause, the summit
-    /// ending, and the move from one level to the next.
+    /// Builds the whole game in code and runs its flow: title, the climb, pause, and the summits. The levels are one
+    /// continuous world: a summit with a level after it plays a cutscene while the next level streams in, then the
+    /// climb carries on from where the last one finished and the level before the previous one is unloaded. The last
+    /// level's summit (and any summit in a LAN world, which stays on one level) ends with the ending screen.
     /// </summary>
     public sealed class GameDirector : MonoBehaviour
     {
@@ -49,6 +74,9 @@ namespace TheShift
         public float AverageFps { get; private set; }
         public float WorstFrameMs { get; private set; }
         public bool AllowPointerPause { get; set; } = true;
+
+        /// <summary>The last move from one level to the next, or null before the first.</summary>
+        public LevelTransitionReport LastTransition { get; private set; }
 
         private Camera _camera;
         private GameWorld _world;
@@ -79,6 +107,7 @@ namespace TheShift
         private Vector3 _titleFocus;
         private float _endingTime;
         private Vector3 _endingFrom;
+        private Vector3 _orbitCentre;
         private bool _transitioning;
         private bool _reloading;
         private float _fpsTimer;
@@ -86,6 +115,18 @@ namespace TheShift
         private float _worstThisWindow;
         private float _lowFpsTime;
         private UniversalRenderPipelineAsset _urp;
+        private Transform _envRoot;
+        private float _cutsceneReturn = -1f;
+        private Vector3 _cutsceneReturnFrom;
+        private Quaternion _cutsceneReturnRotation;
+        private float _cutsceneTimeTarget = -1f;
+
+        // While a level streams in during the summit cutscene, generation and meshing take at most this much of each
+        // frame, so the frame rate holds.
+        private const float StreamFrameBudgetSeconds = 0.004f;
+        private const float MinimumCutsceneSeconds = 6f;
+        private const float CutsceneReturnSeconds = 1.6f;
+        private const float SkyBlendSeconds = 5f;
 
         private void Awake()
         {
@@ -112,11 +153,15 @@ namespace TheShift
             _cycle = new GameObject("Day and night").AddComponent<DayNightCycle>();
             _world = new GameObject("World").AddComponent<GameWorld>();
             _world.Initialise();
-            WorldLayout layout = _world.Layout;
+            _world.RegionUnloading += OnRegionUnloading;
+            LevelDefinition definition = Levels.CurrentDefinition;
 
-            Vector2 toSummit = new Vector2(layout.Beacon.x - layout.Spawn.x, layout.Beacon.z - layout.Spawn.z).normalized;
-            float summitBearing = Mathf.Atan2(toSummit.x, toSummit.y) * Mathf.Rad2Deg;
+            // The sun sits off to one side of the first level's climb, whatever level the scene starts on.
+            LevelDefinition first = LevelCatalog.Get(Levels.First);
+            Vector3 climb = first.SummitWorld - first.StartWorld;
+            float summitBearing = Mathf.Atan2(climb.x, climb.z) * Mathf.Rad2Deg;
             _cycle.Initialise(summitBearing + 28f);
+            _cycle.SetPreset(definition.sky, 0f);
             _cycle.TimeOfDay = GameConfig.TitleTimeOfDay;
 
             SoundBank.Build();
@@ -132,37 +177,35 @@ namespace TheShift
             }
             _title.Show();
             _title.SetLoading(0f, false);
+            _title.SetContinueLevel(Levels.Current);
             State = GameState.Title;
             PlaceTitleCamera(0f);
             _fader.Snap(1f);
             _fader.To(0f, 0.8f, new Color(0.1f, 0.06f, 0.08f));
 
             yield return null;
-            var envRoot = new GameObject("Environment").transform;
+            _envRoot = new GameObject("Environment").transform;
             var clouds = new GameObject("Cloud sea").AddComponent<CloudSea>();
-            clouds.transform.SetParent(envRoot, false);
+            clouds.transform.SetParent(_envRoot, false);
             clouds.Initialise(_camera.transform);
 
-            yield return StartCoroutine(_world.BuildAll(0.03f));
+            // The current level and the one before it: the current level starts on that level's summit.
+            yield return StartCoroutine(_world.BuildInitial(Levels.Current, 0.03f));
             _title.SetLoading(0.85f, false);
-
-            var scenery = new GameObject("Distant islands").AddComponent<DistantScenery>();
-            scenery.transform.SetParent(envRoot, false);
-            yield return StartCoroutine(scenery.Build(_world, 0.03f));
-
-            var falls = new GameObject("Waterfalls").AddComponent<Waterfalls>();
-            falls.transform.SetParent(envRoot, false);
-            falls.Build(layout.Waterfalls, falls.transform);
+            WorldLayout layout = _world.Layout;
 
             _beacon = new GameObject("Beacon").AddComponent<Beacon>();
-            _beacon.transform.SetParent(envRoot, false);
+            _beacon.transform.SetParent(_envRoot, false);
             _beacon.Initialise(layout.Beacon);
 
             _whale = new GameObject("Sky whale").AddComponent<WhaleController>();
             _whale.Initialise(layout);
 
             BuildPlayer(layout);
-            SpawnCreatures(layout);
+            foreach (LevelRegion region in new List<LevelRegion>(_world.Regions))
+            {
+                yield return StartCoroutine(DressRegion(region, 0.03f));
+            }
             BuildLan();
 
             var ambient = new GameObject("Ambient motes").AddComponent<AmbientParticles>();
@@ -172,7 +215,7 @@ namespace TheShift
             BuildTitleLettering(layout);
 
             _title.SetLoading(1f, true);
-            Debug.Log($"[TheShift] Level {layout.Level} world ready: {_world.CountMeshVertices()} vertices, {_world.Volume.Emitters.Count} glowing blocks");
+            Debug.Log($"[TheShift] Level {layout.Level} world ready (levels {_world.ActiveLevelList()} loaded): {_world.CountMeshVertices()} vertices, {_world.CountEmitters()} glowing blocks");
             // A level chosen from a menu was the reason for this load: go straight into its climb.
             if (Levels.BeginWhenReady)
             {
@@ -237,7 +280,6 @@ namespace TheShift
             _ending = new EndingScreen(_canvas.transform);
             _ending.OnExplore = KeepExploring;
             _ending.OnTitle = BackToTitle;
-            _ending.OnNextLevel = NextLevel;
             _fader = new Fader(_canvas.transform);
         }
 
@@ -265,6 +307,7 @@ namespace TheShift
 
             _fall = go.AddComponent<FallSequence>();
             _fall.Initialise(_player, _hands, _world);
+            _fall.SetCheckpoint(layout.Spawn, layout.SpawnYaw);
             _fall.Respawned += () =>
             {
                 if (_hintsShown.Add("fall"))
@@ -278,19 +321,48 @@ namespace TheShift
             _hud.transform.SetAsFirstSibling();
         }
 
-        private void SpawnCreatures(WorldLayout layout)
+        /// <summary>
+        /// The scenery that belongs to a level: its ring of distant islands, its waterfalls and its creatures, all
+        /// under the level's scenery parent so they go when the level unloads.
+        /// </summary>
+        private IEnumerator DressRegion(LevelRegion region, float frameBudget)
         {
+            var scenery = new GameObject("Distant islands").AddComponent<DistantScenery>();
+            scenery.transform.SetParent(region.Dressing, false);
+            yield return StartCoroutine(scenery.Build(_world, region, frameBudget));
+
+            var falls = new GameObject("Waterfalls").AddComponent<Waterfalls>();
+            falls.transform.SetParent(region.Dressing, false);
+            falls.Build(region.Layout.Waterfalls, falls.transform);
+            yield return null;
+
+            SpawnCreatures(region);
+        }
+
+        private void SpawnCreatures(LevelRegion region)
+        {
+            if (region.Layout.CreatureSpawns.Count == 0)
+            {
+                return;
+            }
             var prefab = Resources.Load<GameObject>("Models/Tuft");
             var material = new Material(Resources.Load<Shader>("Shaders/ShiftVertexLit")) { name = "Tuft" };
-            int i = 0;
-            foreach (var spawn in layout.CreatureSpawns)
+            int i = Creatures.Count;
+            foreach (var spawn in region.Layout.CreatureSpawns)
             {
                 var go = new GameObject("Tuft " + i);
+                go.transform.SetParent(region.Dressing, false);
                 var creature = go.AddComponent<Creature>();
                 creature.Initialise(_world, _player, spawn, prefab, material, i);
                 Creatures.Add(creature);
                 i++;
             }
+        }
+
+        private void OnRegionUnloading(LevelRegion region)
+        {
+            // The level's creatures go with its scenery parent; forget them first.
+            Creatures.RemoveAll(c => c == null || c.transform.IsChildOf(region.Dressing));
         }
 
         private void BuildLan()
@@ -376,24 +448,13 @@ namespace TheShift
             {
                 return;
             }
-            if (level == _world.Layout.Level)
+            if (level == _world.CurrentLevel)
             {
                 BeginClimb();
                 return;
             }
             _title.Hide();
             LoadLevel(level);
-        }
-
-        /// <summary>From the ending: on to the next level's climb.</summary>
-        private void NextLevel()
-        {
-            if (State != GameState.Ending || !Levels.HasNext)
-            {
-                return;
-            }
-            _ending.Hide();
-            LoadLevel(Levels.Current + 1);
         }
 
         private void LoadLevel(int level)
@@ -430,11 +491,12 @@ namespace TheShift
             _camera.transform.localRotation = Quaternion.identity;
             var layout = _world.Layout;
             _player.Teleport(layout.Spawn, layout.SpawnYaw, -6f);
+            _fall.SetCheckpoint(layout.Spawn, layout.SpawnYaw);
             _player.MovementEnabled = true;
             _player.LookEnabled = true;
             _interaction.InteractionEnabled = true;
             _hands.gameObject.SetActive(true);
-            _cycle.TimeOfDay = guest ? _lan.WelcomeTimeOfDay : 0f;
+            _cycle.TimeOfDay = guest ? _lan.WelcomeTimeOfDay : Levels.CurrentDefinition.startTimeOfDay;
             _cycle.Running = true;
             _whale.UseGamePath();
             if (guest)
@@ -608,7 +670,7 @@ namespace TheShift
             }
             _lanBrowser.SetStatus($"Joining {host.WorldName}");
             _lanStatusClearAt = float.MaxValue;
-            if (host.Level != _world.Layout.Level)
+            if (host.Level != _world.CurrentLevel)
             {
                 // Host and guest must build the same world: switch to the host's level first, then join.
                 _lanListener?.Dispose();
@@ -681,9 +743,16 @@ namespace TheShift
         private void ReachSummit()
         {
             SummitReached = true;
+            // A LAN world stays on its level: every player in it has to build the same world.
+            if (Levels.HasNext && !IsOnline)
+            {
+                StartCoroutine(LevelTransition());
+                return;
+            }
             State = GameState.Ending;
             _endingTime = 0f;
             _endingFrom = _camera.transform.position;
+            _orbitCentre = _beacon.Position;
             _player.MovementEnabled = false;
             _player.LookEnabled = false;
             _interaction.InteractionEnabled = false;
@@ -693,11 +762,174 @@ namespace TheShift
             _camera.transform.SetParent(null, true);
             AudioManager.Instance?.Play(SoundId.Summit, 0.9f, 0f);
             AudioManager.Instance?.SetMusicVolume(0.4f);
-            // Moving on to the next level reloads the scene, which would end a LAN world for everyone in it.
-            _ending.SetLevel(_world.Layout.Level, Levels.HasNext && !IsOnline);
+            _ending.SetLevel(_world.CurrentLevel);
             _ending.SetStats(PlayTime, _interaction.Inventory.TotalGathered, _interaction.BlocksPlaced, _fall.FallCount);
             LockCursor(false);
-            Debug.Log($"[TheShift] Level {_world.Layout.Level} summit reached in {PlayTime:F1}s, mined {_interaction.BlocksMined}, placed {_interaction.BlocksPlaced}, falls {_fall.FallCount}");
+            Debug.Log($"[TheShift] Level {_world.CurrentLevel} summit reached in {PlayTime:F1}s, mined {_interaction.BlocksMined}, placed {_interaction.BlocksPlaced}, falls {_fall.FallCount}");
+        }
+
+        /// <summary>
+        /// The summit of a level with another after it. The camera circles the beacon while the next level streams in
+        /// within a small slice of each frame; then that level becomes the current one, the level before the previous
+        /// one unloads, and the camera comes back to the player, who carries on from this summit's finish, which is
+        /// the next level's start and the checkpoint for falls.
+        /// </summary>
+        private IEnumerator LevelTransition()
+        {
+            int from = _world.CurrentLevel;
+            LevelDefinition finished = LevelCatalog.Get(from);
+            LevelDefinition next = LevelCatalog.Get(from + 1);
+            var report = new LevelTransitionReport
+            {
+                FromLevel = from,
+                ToLevel = next.number,
+                UnloadedLevel = from - 1 >= Levels.First ? from - 1 : 0,
+                CutsceneStart = Time.realtimeSinceStartup,
+                Finish = finished.FinishWorld
+            };
+            LastTransition = report;
+
+            State = GameState.Cutscene;
+            _transitioning = true;
+            _endingTime = 0f;
+            _endingFrom = _camera.transform.position;
+            _orbitCentre = _beacon.Position;
+            _cutsceneReturn = -1f;
+            _cutsceneTimeTarget = -1f;
+            _player.MovementEnabled = false;
+            _player.LookEnabled = false;
+            _interaction.InteractionEnabled = false;
+            _hands.gameObject.SetActive(false);
+            _hud.Visible = false;
+            _beacon.Flare();
+            _camera.transform.SetParent(null, true);
+            AudioManager.Instance?.Play(SoundId.Summit, 0.9f, 0f);
+            AudioManager.Instance?.SetMusicVolume(0.4f);
+            // The summit is the checkpoint from now on, even before the next level is in.
+            _fall.SetCheckpoint(finished.FinishWorld, _world.Layout.FinishYaw);
+            Debug.Log($"[TheShift] Level {from} summit reached in {PlayTime:F1}s, mined {_interaction.BlocksMined}, placed {_interaction.BlocksPlaced}, falls {_fall.FallCount}; streaming level {next.number} in");
+
+            // Stream the next level in, counting frames and the worst frame while it loads.
+            report.LoadStart = Time.realtimeSinceStartup;
+            IEnumerator load = _world.StreamIn(next, StreamFrameBudgetSeconds);
+            while (true)
+            {
+                float frameStart = Time.realtimeSinceStartup;
+                if (!load.MoveNext())
+                {
+                    break;
+                }
+                report.LongestStepMs = Mathf.Max(report.LongestStepMs, (Time.realtimeSinceStartup - frameStart) * 1000f);
+                yield return load.Current;
+                report.LoadFrames++;
+                report.LoadWorstFrameMs = Mathf.Max(report.LoadWorstFrameMs, Time.unscaledDeltaTime * 1000f);
+            }
+            LevelRegion region = _world.RegionOf(next.number);
+            if (region == null)
+            {
+                Debug.LogError($"[TheShift] Level {next.number} did not load; staying on level {from}");
+                report.LoadEnd = Time.realtimeSinceStartup;
+                _transitioning = false;
+                State = GameState.Ending;
+                _ending.SetLevel(from);
+                _ending.SetStats(PlayTime, _interaction.Inventory.TotalGathered, _interaction.BlocksPlaced, _fall.FallCount);
+                LockCursor(false);
+                yield break;
+            }
+            IEnumerator dress = DressRegion(region, StreamFrameBudgetSeconds);
+            while (dress.MoveNext())
+            {
+                yield return dress.Current;
+                report.LoadFrames++;
+                report.LoadWorstFrameMs = Mathf.Max(report.LoadWorstFrameMs, Time.unscaledDeltaTime * 1000f);
+            }
+            report.LoadEnd = Time.realtimeSinceStartup;
+            report.LevelsAfterLoad = _world.ActiveLevelList();
+
+            // The next level is the current one now.
+            Levels.Select(next.number);
+            _world.SetCurrent(next.number);
+            WorldLayout layout = _world.Layout;
+            _beacon.MoveTo(layout.Beacon);
+            _hud.SetGoal(layout.Beacon, layout.Spawn.y);
+            _whale.UseLevel(layout);
+            _cycle.SetPreset(next.sky, SkyBlendSeconds);
+            _cutsceneTimeTarget = next.startTimeOfDay;
+            _visited.Clear();
+
+            // Then the level before the previous one goes.
+            if (report.UnloadedLevel > 0)
+            {
+                IEnumerator unload = _world.Unload(report.UnloadedLevel, StreamFrameBudgetSeconds);
+                while (unload.MoveNext())
+                {
+                    yield return unload.Current;
+                }
+            }
+            report.LevelsAfterUnload = _world.ActiveLevelList();
+
+            while (_endingTime < MinimumCutsceneSeconds)
+            {
+                yield return null;
+            }
+
+            // Back to the player, who stands on the finish: the next level's start.
+            _player.Teleport(layout.Spawn, layout.SpawnYaw, -6f);
+            _fall.SetCheckpoint(layout.Spawn, layout.SpawnYaw);
+            _cutsceneReturn = 0f;
+            _cutsceneReturnFrom = _camera.transform.position;
+            _cutsceneReturnRotation = _camera.transform.rotation;
+            while (_cutsceneReturn < 1f)
+            {
+                yield return null;
+            }
+            _camera.transform.SetParent(_player.CameraRig, false);
+            _camera.transform.localPosition = Vector3.zero;
+            _camera.transform.localRotation = Quaternion.identity;
+            _camera.fieldOfView = GameConfig.FieldOfView;
+            if (PostFx.Instance != null)
+            {
+                PostFx.Instance.EndingAmount = 0f;
+            }
+            _cutsceneReturn = -1f;
+            _player.MovementEnabled = true;
+            _player.LookEnabled = true;
+            _interaction.InteractionEnabled = true;
+            _hands.gameObject.SetActive(true);
+            _hud.Visible = true;
+            AudioManager.Instance?.SetMusicVolume(1f);
+            SummitReached = false;
+            State = GameState.Playing;
+            _transitioning = false;
+            _hud.ShowBanner($"Level {next.number}  ·  {next.name}", next.subtitle);
+            report.CutsceneEnd = Time.realtimeSinceStartup;
+            report.Resume = _player.Position;
+            Debug.Log($"[TheShift] Level {next.number} begins at {report.Resume} (level {from} finished at {report.Finish}, {report.ResumeOffset:F2} m apart). Load {report.LoadEnd - report.LoadStart:F2}s over {report.LoadFrames} frames, worst frame {report.LoadWorstFrameMs:F1} ms, longest load step {report.LongestStepMs:F1} ms. Levels loaded: {report.LevelsAfterUnload}");
+        }
+
+        private void UpdateCutscene(float dt)
+        {
+            _endingTime += dt;
+            OrbitBeacon(dt, false);
+            if (_cutsceneTimeTarget >= 0f)
+            {
+                // The sky turns back to the start of the next level's evening along with its colours.
+                _cycle.TimeOfDay = Mathf.MoveTowards(_cycle.TimeOfDay, _cutsceneTimeTarget, dt / SkyBlendSeconds);
+            }
+            if (_cutsceneReturn < 0f)
+            {
+                return;
+            }
+            _cutsceneReturn = Mathf.Min(1f, _cutsceneReturn + dt / CutsceneReturnSeconds);
+            float f = Mathf.SmoothStep(0f, 1f, _cutsceneReturn);
+            Transform rig = _player.CameraRig;
+            _camera.transform.position = Vector3.Lerp(_cutsceneReturnFrom, rig.position, f);
+            _camera.transform.rotation = Quaternion.Slerp(_cutsceneReturnRotation, rig.rotation, f);
+            _camera.fieldOfView = Mathf.Lerp(_camera.fieldOfView, GameConfig.FieldOfView, f);
+            if (PostFx.Instance != null)
+            {
+                PostFx.Instance.EndingAmount *= 1f - f;
+            }
         }
 
         private void KeepExploring()
@@ -765,6 +997,9 @@ namespace TheShift
                     {
                         Resume();
                     }
+                    break;
+                case GameState.Cutscene:
+                    UpdateCutscene(dt);
                     break;
                 case GameState.Ending:
                     UpdateEnding(dt);
@@ -934,7 +1169,17 @@ namespace TheShift
         private void UpdateEnding(float dt)
         {
             _endingTime += dt;
-            Vector3 beacon = _world.Layout.Beacon;
+            OrbitBeacon(dt, true);
+            if (_endingTime > 3f && !_ending.Shown)
+            {
+                _ending.Show();
+            }
+        }
+
+        /// <summary>The summit shot: the camera pulls away from the player and circles the beacon.</summary>
+        private void OrbitBeacon(float dt, bool ending)
+        {
+            Vector3 beacon = _orbitCentre;
             float a = _endingTime * 0.08f + Mathf.Atan2(_endingFrom.z - beacon.z, _endingFrom.x - beacon.x);
             float radius = Mathf.Lerp(4f, 26f, Mathf.SmoothStep(0f, 1f, _endingTime / 6f));
             float height = Mathf.Lerp(2f, 14f, Mathf.SmoothStep(0f, 1f, _endingTime / 6f));
@@ -944,13 +1189,9 @@ namespace TheShift
             Vector3 lookAt = beacon + Vector3.up * Mathf.Lerp(2f, 10f, Mathf.Clamp01(_endingTime / 6f));
             _camera.transform.rotation = Quaternion.Slerp(_camera.transform.rotation, Quaternion.LookRotation(lookAt - pos), 1f - Mathf.Exp(-2f * dt));
             _camera.fieldOfView = Mathf.Lerp(_camera.fieldOfView, 66f, dt);
-            if (PostFx.Instance != null)
+            if (PostFx.Instance != null && (ending || _cutsceneReturn < 0f))
             {
                 PostFx.Instance.EndingAmount = Mathf.Clamp01(1f - (_endingTime - 1f) / 5f) * 0.8f;
-            }
-            if (_endingTime > 3f && !_ending.Shown)
-            {
-                _ending.Show();
             }
         }
 

@@ -148,7 +148,7 @@ namespace TheShift.Player
                 AudioManager.Instance?.Play(SoundId.UiHover, 0.3f);
             }
 
-            HasTarget = VoxelRaycast.Cast(_world.Volume, _player.EyePosition, _player.LookDirection, GameConfig.ReachDistance, out VoxelHit hit);
+            HasTarget = VoxelRaycast.Cast(_world, _player.EyePosition, _player.LookDirection, GameConfig.ReachDistance, out VoxelHit hit);
             Target = hit;
             UpdatePlacementPreview();
 
@@ -420,7 +420,7 @@ namespace TheShift.Player
             {
                 return;
             }
-            if (!_world.Volume.InBounds(cell.x, cell.y, cell.z) || !IsReplaceable(_world.GetBlock(cell)))
+            if (!_world.InBounds(cell) || !IsReplaceable(_world.GetBlock(cell)))
             {
                 return;
             }

@@ -11,7 +11,7 @@
 | Version | 1.2.0 |
 | Platforms | Web browser (WebGL 2), Windows 10/11 (64-bit), Linux (64-bit) |
 | Genre | Exploration, building, climbing |
-| Play time | Two levels: about 5 to 10 minutes for a first climb of level 1, about 15 to 20 for level 2 |
+| Play time | Two levels in one continuous climb: about 5 to 10 minutes for a first climb of level 1, then level 2, shorter but all jumps |
 | Players | Single player, or up to 5 together over LAN (Windows and Linux) |
 | Input | Mouse and keyboard |
 | Engine | Unity 6, every texture, sound and model made in code and Blender |
@@ -33,10 +33,9 @@ plank bridge with broken stretches, climb past a two-tier waterfall pouring into
 cave that spirals up through Skyglass Hollow, hop the drift stones to the hanging garden, and rebuild the collapsed
 stair to the summit.
 
-Then take on level 2, a longer climb across more islands: hop a row of sea stacks, cross a causeway with three
-broken stretches, wind up the Deepglass spire, follow six drift stones and four basalt fingers to a broken
-aqueduct, and climb past the bell ruins up the longest broken stair yet. Start either level from the title screen,
-or go on to level 2 from level 1's summit.
+The summit is not the end. The next level grows out of it while you watch: the Rime Spindle, a frozen tower of
+basalt pipes and ice under a cold white sky, where you jump from pipe to pipe, cross copper harp frames and follow
+a broken ledge that spirals up the spindle.
 
 Watch your step. Falling off an island is a long way down.
 

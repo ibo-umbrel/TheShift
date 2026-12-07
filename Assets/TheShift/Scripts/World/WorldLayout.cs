@@ -12,7 +12,10 @@ namespace TheShift.World
         Garden,
         Summit,
         Wild,
-        Stone
+        Stone,
+        // Level 2: clusters of basalt pipes with snow on top, and thin shelves of ice.
+        Pipe,
+        Shelf
     }
 
     public sealed class IslandSpec
@@ -54,6 +57,8 @@ namespace TheShift.World
         public string Label;
         /// <summary>Fill up on blocks before setting out for this waypoint: the stretch to it needs many.</summary>
         public bool StockUp;
+        /// <summary>There is a gap on the way to this waypoint that is meant to be jumped, not bridged.</summary>
+        public bool Jump;
 
         public RouteWaypoint(Vector3 position, bool allowBuild, string label, bool stockUp = false)
         {
@@ -62,6 +67,28 @@ namespace TheShift.World
             Label = label;
             StockUp = stockUp;
         }
+    }
+
+    /// <summary>What a screenshot view needs set up besides the camera.</summary>
+    public enum ViewKind
+    {
+        Plain,
+        /// <summary>Moves the sky whale to WhaleShotPoint first.</summary>
+        Whale,
+        /// <summary>Stands in front of the level's first tuft creature, wherever it has wandered.</summary>
+        Tuft
+    }
+
+    /// <summary>A named view of a level for the screenshot tours: where to stand, where to look and at what time.</summary>
+    public sealed class ViewSpot
+    {
+        public string Name;
+        public Vector3 Feet;
+        public Vector3 LookAt;
+        public float TimeOfDay = 0.04f;
+        /// <summary>Degrees added to the pitch that looking at LookAt gives.</summary>
+        public float PitchOffset;
+        public ViewKind Kind;
     }
 
     /// <summary>A hint shown once, the first time the player stands on an island above a height.</summary>
@@ -83,6 +110,8 @@ namespace TheShift.World
         /// <summary>Name and subtitle shown the first time the player lands on each island, keyed by island name.</summary>
         public readonly Dictionary<string, (string name, string sub)> Banners = new Dictionary<string, (string, string)>();
         public readonly List<PlaceHint> PlaceHints = new List<PlaceHint>();
+        /// <summary>Named views for the screenshot tours, in the order they are taken.</summary>
+        public readonly List<ViewSpot> Views = new List<ViewSpot>();
         public int Level;
         public Vector3 Spawn;
         public float SpawnYaw;
@@ -94,6 +123,74 @@ namespace TheShift.World
         /// <summary>Loop point the whale is moved to for the screenshot of it, and where to look at it from.</summary>
         public int WhaleShotPoint;
         public Vector3 WhaleShotLook;
+        /// <summary>Where the level's finish checkpoint faces: towards the next level's first stretch.</summary>
+        public Vector3 Finish;
+        public float FinishYaw;
+
+        /// <summary>
+        /// Moves everything from the level's own region coordinates into the world, once the region's place in the
+        /// continuous world is known. Waterfalls into the clouds keep their absolute bottom.
+        /// </summary>
+        public void Translate(Vector3Int offset)
+        {
+            if (offset == Vector3Int.zero)
+            {
+                return;
+            }
+            Vector3 o = offset;
+            var flat = new Vector2(offset.x, offset.z);
+            foreach (var island in Islands)
+            {
+                island.Center += flat;
+                island.Top += offset.y;
+                island.MesaTop += offset.y;
+                island.LedgeTop += offset.y;
+                island.Checkpoint += o;
+            }
+            foreach (var fall in Waterfalls)
+            {
+                fall.Lip += o;
+                if (!fall.IntoClouds)
+                {
+                    fall.BottomY += offset.y;
+                }
+            }
+            foreach (var waypoint in Route)
+            {
+                waypoint.Position += o;
+            }
+            for (int i = 0; i < CreatureSpawns.Count; i++)
+            {
+                CreatureSpawns[i] += o;
+            }
+            foreach (var hint in PlaceHints)
+            {
+                hint.MinHeight += offset.y;
+            }
+            foreach (var view in Views)
+            {
+                view.Feet += o;
+                view.LookAt += o;
+            }
+            Spawn += o;
+            Beacon += o;
+            Finish += o;
+            WhaleShotLook += o;
+            Shift(WhaleLoop, o);
+            Shift(WhaleTitlePath, o);
+        }
+
+        private static void Shift(Vector3[] points, Vector3 offset)
+        {
+            if (points == null)
+            {
+                return;
+            }
+            for (int i = 0; i < points.Length; i++)
+            {
+                points[i] += offset;
+            }
+        }
 
         public IslandSpec Find(string name)
         {

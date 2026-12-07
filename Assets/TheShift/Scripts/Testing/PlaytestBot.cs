@@ -8,8 +8,9 @@ namespace TheShift.Testing
 {
     /// <summary>
     /// Automated player for the scripted playtest. It drives the real input layer (move, look, jump, mine, place)
-    /// along the designed route: gathers blocks, deliberately falls once, bridges gaps, climbs by pillaring and
-    /// walks the cave up to the summit. It never edits the world directly.
+    /// along each level's designed route: gathers blocks, deliberately falls off to test the checkpoint, bridges
+    /// gaps, climbs by pillaring, jumps the gaps a route marks as jumps, and carries on through each summit cutscene
+    /// into the next level until the last summit. It never edits the world directly.
     /// </summary>
     public sealed class PlaytestBot : MonoBehaviour
     {
@@ -20,6 +21,9 @@ namespace TheShift.Testing
         public bool Running { get; private set; }
         public bool Done { get; private set; }
         public bool FallTestPassed { get; private set; }
+        /// <summary>Levels whose fall test has run, and whether each passed, e.g. "1:pass,2:pass".</summary>
+        public string FallTests { get; private set; } = "";
+        public int LevelsClimbed { get; private set; }
         public string Failure { get; private set; } = "";
         public readonly List<string> Log = new List<string>();
 
@@ -83,62 +87,112 @@ namespace TheShift.Testing
             SetLook(_p.Yaw, _p.Pitch);
             yield return Frames(5);
 
-            Phase = "gather";
-            yield return Gather(14);
-            Note($"gathered {_inter.Inventory.CountAll()} blocks");
-
-            if (!skipFallTest)
+            FallTestPassed = true;
+            while (true)
             {
-                Phase = "fall test";
-                yield return FallTest();
-            }
+                int level = _world.CurrentLevel;
+                int teleportsBefore = Teleports;
+                Note($"climbing level {level} from {_p.Position}, levels loaded {_world.ActiveLevelList()}");
+                // Only the first level is built from gathered blocks; later ones are jumped.
+                bool builds = HasBuildStretch();
+                if (builds)
+                {
+                    Phase = "gather";
+                    yield return Gather(14);
+                    Note($"gathered {_inter.Inventory.CountAll()} blocks");
+                }
 
-            Phase = "gather";
-            yield return Gather(64);
-            Note($"gathered {_inter.Inventory.CountAll()} blocks");
+                if (!skipFallTest)
+                {
+                    Phase = $"fall test (level {level})";
+                    yield return FallTest();
+                }
 
-            var route = _world.Layout.Route;
-            WaypointCount = route.Count;
-            for (int i = 1; i < route.Count; i++)
-            {
-                WaypointIndex = i;
-                Phase = "route: " + route[i].Label;
-                yield return NavigateTo(route[i]);
+                if (builds)
+                {
+                    Phase = "gather";
+                    yield return Gather(64);
+                    Note($"gathered {_inter.Inventory.CountAll()} blocks");
+                }
+
+                var route = _world.Layout.Route;
+                WaypointCount = route.Count;
+                for (int i = 1; i < route.Count; i++)
+                {
+                    WaypointIndex = i;
+                    Phase = $"level {level} route: " + route[i].Label;
+                    yield return NavigateTo(route[i]);
+                    if (_d.State == GameState.Ending || _d.State == GameState.Cutscene)
+                    {
+                        break;
+                    }
+                    if (_restartRoute)
+                    {
+                        // A fall wakes the player at the level's checkpoint, its start: follow the route again from there.
+                        _restartRoute = false;
+                        Note("back at the checkpoint after a fall, following the route again");
+                        i = 0;
+                    }
+                }
+
+                Phase = $"waiting for level {level} summit";
+                float wait = 0f;
+                while (_d.State != GameState.Ending && _d.State != GameState.Cutscene && wait < 6f)
+                {
+                    _in.Move = new Vector2(0, 0.3f);
+                    wait += Time.deltaTime;
+                    yield return null;
+                }
+                _in.ClearScripted();
                 if (_d.State == GameState.Ending)
                 {
+                    LevelsClimbed++;
+                    Phase = "summit reached";
+                    Done = true;
+                    Note($"level {level} summit reached in {_d.PlayTime:F0}s with {Teleports - teleportsBefore} rescue teleports on this level; that was the last summit");
                     break;
                 }
-                if (_restartRoute)
+                if (_d.State != GameState.Cutscene)
                 {
-                    // A fall wakes the player at the start of the first island: follow the route again from there.
-                    _restartRoute = false;
-                    Note("back at the start after a fall, following the route again");
-                    i = 0;
+                    Failure = $"level {level} route finished but the summit did not trigger";
+                    Phase = "failed";
+                    Note(Failure);
+                    break;
                 }
-            }
-
-            Phase = "waiting for ending";
-            float wait = 0f;
-            while (_d.State != GameState.Ending && wait < 6f)
-            {
-                _in.Move = new Vector2(0, 0.3f);
-                wait += Time.deltaTime;
-                yield return null;
+                LevelsClimbed++;
+                Note($"level {level} summit reached in {_d.PlayTime:F0}s with {Teleports - teleportsBefore} rescue teleports on this level; summit cutscene");
+                Phase = $"summit cutscene (level {level} to {level + 1})";
+                float cutscene = 0f;
+                while (_d.State == GameState.Cutscene && cutscene < 90f)
+                {
+                    cutscene += Time.unscaledDeltaTime;
+                    yield return null;
+                }
+                if (_d.State != GameState.Playing || _world.CurrentLevel != level + 1)
+                {
+                    Failure = $"the cutscene after level {level} ended in state {_d.State} on level {_world.CurrentLevel}";
+                    Phase = "failed";
+                    Note(Failure);
+                    break;
+                }
+                SetLook(_p.Yaw, _p.Pitch);
+                yield return Frames(5);
             }
             _in.ClearScripted();
-            if (_d.State == GameState.Ending)
-            {
-                Phase = "summit reached";
-                Done = true;
-                Note($"summit reached in {_d.PlayTime:F0}s with {Teleports} rescue teleports");
-            }
-            else
-            {
-                Failure = "route finished but the ending did not trigger";
-                Phase = "failed";
-                Note(Failure);
-            }
             Running = false;
+        }
+
+        /// <summary>Whether the current level's route has stretches to build across (only then is gathering worth it).</summary>
+        private bool HasBuildStretch()
+        {
+            foreach (var wp in _world.Layout.Route)
+            {
+                if (wp.AllowBuild)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         // ---------------------------------------------------------------- gathering
@@ -231,7 +285,7 @@ namespace TheShift.Testing
                             continue;
                         }
                         Vector3 aim = new Vector3(c.x + 0.5f, c.y + 0.98f, c.z + 0.5f);
-                        if (!VoxelRaycast.Cast(_world.Volume, _p.EyePosition, aim - _p.EyePosition, GameConfig.ReachDistance - 0.2f, out VoxelHit hit))
+                        if (!VoxelRaycast.Cast(_world, _p.EyePosition, aim - _p.EyePosition, GameConfig.ReachDistance - 0.2f, out VoxelHit hit))
                         {
                             continue;
                         }
@@ -257,10 +311,11 @@ namespace TheShift.Testing
         /// <summary>
         /// Checks the fall line and the respawn: the line lies below anything that can hold a block, high drops onto
         /// blocks land without starting the long fall, and each real fall off the island crosses the line and wakes
-        /// the player at the beginning of the first island with nothing left over from the fall.
+        /// the player at the level's checkpoint (its start, the previous summit) with nothing left over from the fall.
         /// </summary>
         private IEnumerator FallTest()
         {
+            int level = _world.CurrentLevel;
             bool lineClear = FallLineBelowEveryBlock();
             bool dropsOk = true;
             yield return HighDropChecks(ok => dropsOk = ok);
@@ -271,35 +326,51 @@ namespace TheShift.Testing
                 yield return RealFall(i, result => ok = result);
                 fallsOk &= ok;
             }
-            FallTestPassed = lineClear && dropsOk && fallsOk;
-            Note($"fall test: fall line clear={lineClear}, high drops ok={dropsOk}, {RepeatedFalls} falls ok={fallsOk}, passed={FallTestPassed}");
+            bool passed = lineClear && dropsOk && fallsOk;
+            FallTestPassed = (FallTests.Length == 0 || FallTestPassed) && passed;
+            FallTests += (FallTests.Length > 0 ? "," : "") + $"{level}:{(passed ? "pass" : "fail")}";
+            Note($"fall test on level {level}: fall line clear={lineClear}, high drops ok={dropsOk}, {RepeatedFalls} falls ok={fallsOk}, passed={passed}");
         }
 
         private const int RepeatedFalls = 3;
 
-        /// <summary>The fall line must be outside the world volume, so nothing can be generated or placed at or below it.</summary>
+        /// <summary>
+        /// The fixed fall line must lie below every loaded region, so nothing can be generated or placed at or below
+        /// it, and the raised line over open air must lie below the current level's region.
+        /// </summary>
         private bool FallLineBelowEveryBlock()
         {
-            VoxelVolume v = _world.Volume;
             int lowest = int.MaxValue;
-            for (int y = 0; y < v.SizeY && lowest == int.MaxValue; y++)
+            bool placeable = false;
+            int lineCell = Mathf.FloorToInt(GameConfig.FallLineY);
+            foreach (LevelRegion region in _world.Regions)
             {
-                for (int z = 0; z < v.SizeZ && lowest == int.MaxValue; z++)
+                if (!region.Active)
                 {
-                    for (int x = 0; x < v.SizeX; x++)
+                    continue;
+                }
+                VoxelVolume v = region.Volume;
+                int regionLowest = int.MaxValue;
+                for (int y = 0; y < v.SizeY && regionLowest == int.MaxValue; y++)
+                {
+                    for (int z = 0; z < v.SizeZ && regionLowest == int.MaxValue; z++)
                     {
-                        if (v.IsSolid(x, y, z))
+                        for (int x = 0; x < v.SizeX; x++)
                         {
-                            lowest = y;
-                            break;
+                            if (v.IsSolid(x, y, z))
+                            {
+                                regionLowest = y + region.Origin.y;
+                                break;
+                            }
                         }
                     }
                 }
+                lowest = Mathf.Min(lowest, regionLowest);
+                placeable |= region.Origin.y <= lineCell + 1;
             }
-            int lineCell = Mathf.FloorToInt(GameConfig.FallLineY);
-            bool placeable = v.InBounds(0, lineCell, 0) || v.InBounds(0, lineCell + 1, 0);
-            bool ok = lowest > GameConfig.FallLineY && !placeable;
-            Note($"fall line at y={GameConfig.FallLineY}: lowest block y={lowest}, blocks placeable at the line={placeable}, ok={ok}");
+            float raised = _world.Current.Origin.y + GameConfig.FallLineY;
+            bool ok = lowest > GameConfig.FallLineY && !placeable && raised < _world.Current.Origin.y;
+            Note($"fall line at y={GameConfig.FallLineY} (raised to {raised} over open air on level {_world.CurrentLevel}): lowest block y={lowest}, blocks placeable at the line={placeable}, ok={ok}");
             return ok;
         }
 
@@ -426,8 +497,11 @@ namespace TheShift.Testing
             float t = 0f;
             SetLook(yaw, -5f);
             _in.Move = new Vector2(0, 1);
+            // Over a lower level the line only applies once nothing is left below: remember whether it did a frame ago.
+            bool lineAppliedBefore = true;
             while (!_d.Fall.Active && t < 15f)
             {
+                lineAppliedBefore = _world.FallLineAt(_p.Position) > GameConfig.FallLineY;
                 if (t > 0.6f && new Vector2(_p.Velocity.x, _p.Velocity.z).magnitude < 0.2f && _p.Grounded)
                 {
                     _in.JumpPressed = true;
@@ -456,7 +530,8 @@ namespace TheShift.Testing
             }
             yield return new WaitForSeconds(0.5f);
 
-            Vector3 spawn = _world.Layout.Spawn;
+            Vector3 spawn = _d.Fall.Checkpoint;
+            float line = _d.Fall.LastFallLine;
             Vector3 pos = _p.Position;
             float horizontal = new Vector2(pos.x - spawn.x, pos.z - spawn.z).magnitude;
             var hands = Object.FindAnyObjectByType<FirstPersonHands>();
@@ -472,11 +547,12 @@ namespace TheShift.Testing
             }
             Check(_d.Fall.FallCount == fallsBefore + 1, $"fall count {_d.Fall.FallCount - fallsBefore}");
             // Detected as the line is crossed: at most a couple of frames' worth of falling below it.
-            Check(startedAt < GameConfig.FallLineY && startedAt > GameConfig.FallLineY - 4f, $"started at y={startedAt:F1}");
-            Check(horizontal < 0.6f && Mathf.Abs(pos.y - spawn.y) < 1.1f, $"respawned {horizontal:F2} m from the start");
+            Check(startedAt < line && (startedAt > line - 4f || !lineAppliedBefore), $"started at y={startedAt:F1}");
+            Check(horizontal < 0.6f && Mathf.Abs(pos.y - spawn.y) < 1.1f, $"respawned {horizontal:F2} m from the checkpoint");
+            Check(Vector3.Distance(spawn, _world.Layout.Spawn) < 0.01f, $"checkpoint {spawn} is not the level's start {_world.Layout.Spawn}");
             Check(_p.Grounded, "not grounded");
             Check(_p.Velocity.magnitude < 0.5f, $"velocity {_p.Velocity.magnitude:F2}");
-            Check(Mathf.Abs(Mathf.DeltaAngle(_p.Yaw, _world.Layout.SpawnYaw)) < 1f, $"yaw {_p.Yaw:F1} vs {_world.Layout.SpawnYaw:F1}");
+            Check(Mathf.Abs(Mathf.DeltaAngle(_p.Yaw, _d.Fall.CheckpointYaw)) < 1f, $"yaw {_p.Yaw:F1} vs {_d.Fall.CheckpointYaw:F1}");
             Check(_p.ExtraFov == 0f && _p.PitchBias == 0f && _p.ShakeAmount < 0.05f, $"camera fov+{_p.ExtraFov:F1} bias {_p.PitchBias:F1} shake {_p.ShakeAmount:F2}");
             Check(Mathf.Abs(_p.Camera.fieldOfView - GameConfig.FieldOfView) < 1f, $"field of view {_p.Camera.fieldOfView:F1}");
             Check(_p.TerminalVelocity == GameConfig.TerminalVelocity, $"terminal velocity {_p.TerminalVelocity}");
@@ -484,8 +560,8 @@ namespace TheShift.Testing
             Check(_p.MovementEnabled, "movement still disabled");
             Check(fallAudio == 0f && fallFx == 0f, $"fall audio {fallAudio:F2} fx {fallFx:F2}");
             bool passed = checks.Count == 0;
-            Note($"fall {index}: started at y={startedAt:F1} (line {GameConfig.FallLineY}), lowest {lowest:F0}, respawned at {pos} " +
-                $"({horizontal:F2} m from the start), passed={passed}{(passed ? "" : " [" + string.Join(", ", checks) + "]")}");
+            Note($"fall {index} on level {_world.CurrentLevel}: started at y={startedAt:F1} (line {line}), lowest {lowest:F0}, respawned at {pos} " +
+                $"({horizontal:F2} m from the checkpoint {spawn}), passed={passed}{(passed ? "" : " [" + string.Join(", ", checks) + "]")}");
             done(passed);
         }
 
@@ -582,8 +658,9 @@ namespace TheShift.Testing
             int fallsAtStart = _d.Fall.FallCount;
             while (true)
             {
-                if (_d.State == GameState.Ending)
+                if (_d.State == GameState.Ending || _d.State == GameState.Cutscene)
                 {
+                    _in.ClearScripted();
                     yield break;
                 }
                 if (_d.Fall.Active || _d.Fall.FallCount != fallsAtStart)
@@ -670,8 +747,22 @@ namespace TheShift.Testing
                     continue;
                 }
 
+                // A gap the route means to be jumped: run (or walk, for a drop) to the very edge, then leap.
+                if (wp.Jump && _p.Grounded && horizontal > 0.9f)
+                {
+                    Vector3 probe = pos + dir * 0.42f;
+                    int px = Mathf.FloorToInt(probe.x);
+                    int pz = Mathf.FloorToInt(probe.z);
+                    if (!_world.IsSolid(px, feetY - 1, pz) && !_world.IsSolid(px, feetY, pz) && !_world.IsSolid(px, feetY - 2, pz))
+                    {
+                        yield return Leap(wp);
+                        yield return null;
+                        continue;
+                    }
+                }
+
                 bool smallDropAhead = false;
-                if (_p.Grounded && !groundAhead && !wallLow && horizontal > 0.9f)
+                if (_p.Grounded && !groundAhead && !wallLow && horizontal > 0.9f && !wp.Jump)
                 {
                     int drop = 0;
                     for (int k = 2; k <= 4; k++)
@@ -708,8 +799,10 @@ namespace TheShift.Testing
                 }
 
                 SetLook(heading, -12f);
-                // Like a careful player, sneak along narrow ground so a misstep never walks off the side.
-                _in.Sneak = NearEdge(pos) && !smallDropAhead;
+                // Like a careful player, sneak along narrow ground so a misstep never walks off the side; but run up
+                // to a jump, since sneaking stops at the edge and a sneaking jump falls short.
+                _in.Sneak = NearEdge(pos) && !smallDropAhead && !wp.Jump;
+                _in.Sprint = wp.Jump && to.y > -1.2f && horizontal > 1.5f;
                 _in.Move = new Vector2(0, 1);
                 jumpCooldown -= Time.deltaTime;
 
@@ -745,6 +838,41 @@ namespace TheShift.Testing
         }
 
         private float _stuckAccum;
+
+        /// <summary>
+        /// Jumps from the edge towards a waypoint: sprinting for a level or rising jump, walking for a drop, and
+        /// steering towards the target in the air like a player would.
+        /// </summary>
+        private IEnumerator Leap(RouteWaypoint wp)
+        {
+            Vector3 to = wp.Position - _p.Position;
+            bool drop = to.y < -1.2f;
+            _in.Sneak = false;
+            _in.Sprint = !drop;
+            _in.Move = new Vector2(0, 1);
+            _in.JumpPressed = true;
+            float startY = _p.Position.y;
+            yield return null;
+            _in.JumpPressed = false;
+            float t = 0f;
+            while (t < 2.5f && !_d.Fall.Active && (t < 0.1f || !_p.Grounded))
+            {
+                Vector3 d = wp.Position - _p.Position;
+                SetLook(Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, -12f);
+                // Stop pushing once over the target, so a short hop does not carry on past a narrow top.
+                _in.Move = new Vector2(0, new Vector2(d.x, d.z).magnitude > 0.6f ? 1f : 0f);
+                t += Time.deltaTime;
+                yield return null;
+            }
+            _in.Sprint = false;
+            _jumps++;
+            if (_jumps <= 40 || _jumps % 10 == 0)
+            {
+                Note($"jump {_jumps} towards {wp.Label}: from y={startY:F2} landed at {_p.Position} (target {wp.Position}), fell={_d.Fall.Active}");
+            }
+        }
+
+        private int _jumps;
 
         private bool NearEdge(Vector3 pos)
         {

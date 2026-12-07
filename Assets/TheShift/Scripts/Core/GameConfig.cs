@@ -7,20 +7,15 @@ namespace TheShift
     /// </summary>
     public static class GameConfig
     {
-        // World volume (in blocks). Islands live inside this box; distant scenery lives outside it.
-        public const int WorldSizeX = 224;
-        public const int WorldSizeY = 192;
-        public const int WorldSizeZ = 224;
+        // Each level's block region, its size and positions come from the level catalog
+        // (Resources/Levels/LevelCatalog.json). This is the chunk size a level uses when the catalog gives none.
         public const int ChunkSize = 32;
         public const int WorldSeed = 7319;
 
         // The sea of clouds far below the islands.
         public const float CloudSeaHeight = -46f;
 
-        // Day: golden sunset to starry night over this many seconds of play. Level 2 is a longer climb, so its
-        // evening lasts about as long as a first climb of it does.
-        public const float DayLengthSeconds = 420f;
-        public const float Level2DayLengthSeconds = 1080f;
+        // How long each level's evening lasts is set per level in the level catalog.
         public const float TitleTimeOfDay = 0.03f;
 
         // Player movement.
@@ -46,9 +41,10 @@ namespace TheShift
         public const int HotbarSlots = 9;
 
         // Falling: the fall line, like the void in a block game. A fall is only detected once the player's feet drop
-        // below it. Blocks exist only inside the world volume (y 0 and up): generation and placing both stay inside it
-        // in every level, so no island or placed block can ever reach this line, and any high drop onto a block lands
-        // normally.
+        // below it. Blocks exist only inside the levels' regions (level 1's starts at y 0, later ones higher), so no
+        // island or placed block can ever reach this line, and any high drop onto a block lands normally. Over open
+        // air, with nothing loaded below, the line rises to this far below the current level's region
+        // (GameWorld.FallLineAt), so a fall from a high level does not take a long wait to be noticed.
         public const float FallLineY = -4f;
         public const float FallRespawnHeight = -70f;
 

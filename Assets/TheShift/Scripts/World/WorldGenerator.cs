@@ -4,75 +4,132 @@ using UnityEngine;
 namespace TheShift.World
 {
     /// <summary>
-    /// Builds the sky islands of one level. Each layout is hand-designed (level 1 climbs from a low meadow to the
-    /// summit ruins; level 2 is in WorldGenerator.Level2.cs); the shapes, rock strata, caves and planting come from
-    /// deterministic noise.
+    /// Builds the sky islands of one level into the level's own region. Each layout is hand-designed from the level's
+    /// concept images (the catalog names the generator: SunsetMeadows is level 1, here; RimeSpindle is level 2, in
+    /// WorldGenerator.RimeSpindle.cs); the shapes, rock strata, caves and planting come from deterministic noise.
+    /// Everything is built in the region's own coordinates; GameWorld moves the layout into the world afterwards.
+    /// Generation runs as a sequence of short steps so a level can be built while the game keeps running.
     /// </summary>
     public sealed partial class WorldGenerator
     {
         private readonly VoxelVolume _v;
         private readonly WorldLayout _layout = new WorldLayout();
         private readonly int _seed;
-        private readonly int _level;
+        private readonly LevelDefinition _def;
         private readonly HashSet<int> _carved = new HashSet<int>();
         private readonly List<Vector3Int> _treeSpots = new List<Vector3Int>();
         private readonly HashSet<int> _noDecor = new HashSet<int>();
         private IslandSpec _startIsland;
 
-        public WorldGenerator(VoxelVolume volume, int seed, int level)
+        public WorldGenerator(VoxelVolume volume, int seed, LevelDefinition definition)
         {
             _v = volume;
             _seed = seed;
-            _level = level;
+            _def = definition;
         }
 
+        /// <summary>The finished layout, once GenerateSteps has run to the end.</summary>
+        public WorldLayout Result { get; private set; }
+
+        /// <summary>Builds the whole level at once.</summary>
         public WorldLayout Generate()
         {
-            _layout.Level = _level;
-            return _level == 2 ? GenerateLevel2() : GenerateLevel1();
+            foreach (object _ in GenerateSteps())
+            {
+            }
+            return Result;
         }
 
-        private WorldLayout GenerateLevel1()
+        /// <summary>Builds the level one short step at a time; each item is a point where the caller may wait a frame.</summary>
+        public IEnumerable<object> GenerateSteps()
+        {
+            _layout.Level = _def.number;
+            IEnumerable<object> steps;
+            switch (_def.generator)
+            {
+                case "SunsetMeadows":
+                    steps = GenerateSunsetMeadows();
+                    break;
+                case "RimeSpindle":
+                    steps = GenerateRimeSpindle();
+                    break;
+                case "ProvingGround":
+                    steps = GenerateProvingGround();
+                    break;
+                default:
+                    Debug.LogError($"[TheShift] Level {_def.number}: unknown generator '{_def.generator}'");
+                    steps = new object[0];
+                    break;
+            }
+            foreach (object step in steps)
+            {
+                yield return step;
+            }
+            Result = _layout;
+        }
+
+        /// <summary>Level 1: the golden climb from the low meadow to the summit ruins.</summary>
+        private IEnumerable<object> GenerateSunsetMeadows()
         {
             DefineIslands();
             DescribeLevel1();
+            yield return null;
             foreach (var island in _layout.Islands)
             {
                 FillIsland(_v, island, _seed);
+                yield return null;
             }
 
             IslandSpec falls = _layout.Find("Falls");
             BuildWaterfallIsland(falls);
+            yield return null;
             BuildCrystalSpire(_layout.Find("Hollow"), falls, 80, 1.3f);
+            yield return null;
             BuildDriftStones(_layout.Find("Hollow"), _layout.Find("Garden"));
             BuildSummit(_layout.Find("Summit"));
+            yield return null;
             BuildPlankBridge(_layout.Find("Steps"), falls, new[] { 6, 15 }, new[] { 3, 4 }, BlockType.Planks);
             BuildGrandStair(_layout.Find("Garden"), _layout.Find("Summit"), new HashSet<int> { 6, 7, 15, 16, 17, 24 });
             BuildBridgeRemnants(falls, _layout.Find("Hollow"));
             BuildMeadowDetails(_layout.Find("Meadow"));
+            yield return null;
 
             foreach (var island in _layout.Islands)
             {
                 PlantTrees(island);
             }
-            Decorate();
-            HangVines();
+            yield return null;
+            foreach (object step in Decorate())
+            {
+                yield return step;
+            }
+            foreach (object step in HangVines())
+            {
+                yield return step;
+            }
             BuildRoute();
-            _v.RebuildEmittersAndHeight();
-            return _layout;
+            DescribeLevel1Views();
+            foreach (object step in _v.RebuildEmittersAndHeightSteps())
+            {
+                yield return step;
+            }
         }
 
         // ------------------------------------------------------------------ layout
 
         private void DefineIslands()
         {
-            var meadow = new IslandSpec { Name = "Meadow", Center = new Vector2(52, 46), Top = 52, Radius = 12, Depth = 26, Profile = 1.3f, Hills = 2.2f, Style = IslandStyle.Meadow, Seed = 11, Trees = 2, Reachable = true };
+            // The meadow is centred on the level's start, and the summit on its summit plaza, from the level catalog.
+            Vector2 start = new Vector2(Mathf.Floor(_def.start.x), Mathf.Floor(_def.start.z));
+            Vector2 summitCentre = new Vector2(_def.summit.x, _def.summit.z);
+            int summitFloor = Mathf.RoundToInt(_def.summit.y);
+            var meadow = new IslandSpec { Name = "Meadow", Center = start, Top = 52, Radius = 12, Depth = 26, Profile = 1.3f, Hills = 2.2f, Style = IslandStyle.Meadow, Seed = 11, Trees = 2, Reachable = true };
             var steps = new IslandSpec { Name = "Steps", Center = new Vector2(73, 59), Top = 58, Radius = 8.5f, Depth = 24, Profile = 1.6f, Hills = 1f, Style = IslandStyle.Terraced, Seed = 23, Terrace = 2, Slope = 6f, SlopeDir = Dir(meadow.Center - new Vector2(73, 59)), Reachable = true };
             var falls = new IslandSpec { Name = "Falls", Center = new Vector2(96, 87), Top = 66, Radius = 15, Depth = 36, Profile = 1.7f, Hills = 1.5f, Style = IslandStyle.Waterfall, Seed = 37, Trees = 2, Reachable = true };
             var hollow = new IslandSpec { Name = "Hollow", Center = new Vector2(121, 113), Top = 104, Radius = 12, Depth = 46, Profile = 3.4f, Hills = 1.5f, Style = IslandStyle.Spire, Seed = 41, Trees = 1, Reachable = true };
             var garden = new IslandSpec { Name = "Garden", Center = new Vector2(100, 143), Top = 121, Radius = 10, Depth = 26, Profile = 1.5f, Hills = 1.5f, Style = IslandStyle.Garden, Seed = 53, Trees = 0, Slope = 5f, Reachable = true };
             garden.SlopeDir = Dir(hollow.Center - garden.Center);
-            var summit = new IslandSpec { Name = "Summit", Center = new Vector2(140, 168), Top = 146, Radius = 14, Depth = 42, Profile = 2.2f, Hills = 1f, Style = IslandStyle.Summit, Seed = 67, Reachable = true };
+            var summit = new IslandSpec { Name = "Summit", Center = summitCentre, Top = summitFloor, Radius = 14, Depth = 42, Profile = 2.2f, Hills = 1f, Style = IslandStyle.Summit, Seed = 67, Reachable = true };
 
             _layout.Islands.Add(meadow);
             _layout.Islands.Add(steps);
@@ -1200,7 +1257,9 @@ namespace TheShift.World
                     }
                 }
             }
-            s.Checkpoint = new Vector3(cx + 4.5f, floor + 1.02f, cz - 5.5f);
+            // The finish: the checkpoint, and where the next level's climb begins.
+            s.Checkpoint = _def.finish;
+            _layout.Finish = _def.finish;
         }
 
         // ------------------------------------------------------------------ planting
@@ -1283,10 +1342,14 @@ namespace TheShift.World
             _v.SetRaw(x, y - 1, z, BlockType.Dirt);
         }
 
-        private void Decorate()
+        private IEnumerable<object> Decorate()
         {
             for (int x = 0; x < _v.SizeX; x++)
             {
+                if ((x & 7) == 7)
+                {
+                    yield return null;
+                }
                 for (int z = 0; z < _v.SizeZ; z++)
                 {
                     for (int y = _v.SizeY - 2; y >= 1; y--)
@@ -1325,10 +1388,14 @@ namespace TheShift.World
             }
         }
 
-        private void HangVines()
+        private IEnumerable<object> HangVines()
         {
             for (int x = 0; x < _v.SizeX; x++)
             {
+                if ((x & 7) == 7)
+                {
+                    yield return null;
+                }
                 for (int z = 0; z < _v.SizeZ; z++)
                 {
                     for (int y = _v.SizeY - 2; y >= 2; y--)
@@ -1418,6 +1485,72 @@ namespace TheShift.World
                 Vector2 p = garden.Center + new Vector2(i == 0 ? -4f : 3f, i == 0 ? 2f : 4f);
                 _layout.CreatureSpawns.Add(SurfacePoint(p) + Vector3.up * 0.05f);
             }
+        }
+
+        // ------------------------------------------------------------------ views (for the screenshot tours)
+
+        private void AddView(string name, Vector3 feet, Vector3 lookAt, float timeOfDay = 0.04f, ViewKind kind = ViewKind.Plain, float pitchOffset = 0f)
+        {
+            _layout.Views.Add(new ViewSpot { Name = name, Feet = feet, LookAt = lookAt, TimeOfDay = timeOfDay, Kind = kind, PitchOffset = pitchOffset });
+        }
+
+        private static Vector3 Flat(Vector2 xz, float y)
+        {
+            return new Vector3(xz.x, y, xz.y);
+        }
+
+        private void DescribeLevel1Views()
+        {
+            IslandSpec meadow = _layout.Find("Meadow");
+            IslandSpec steps = _layout.Find("Steps");
+            IslandSpec falls = _layout.Find("Falls");
+            IslandSpec hollow = _layout.Find("Hollow");
+            IslandSpec garden = _layout.Find("Garden");
+            IslandSpec summit = _layout.Find("Summit");
+            Vector3 beacon = _layout.Beacon;
+
+            AddView("meadow", _layout.Spawn, beacon, pitchOffset: -2f);
+            AddView("steps-to-falls", steps.Checkpoint, Flat(falls.Center, falls.Top));
+
+            WaterfallSpec wf = _layout.Waterfalls[0];
+            Vector3 side = new Vector3(wf.Outward.z, 0, -wf.Outward.x);
+            Vector3 poolStand = wf.Lip + wf.Outward * 9f + side * 3.5f;
+            poolStand.y = TopSolid(Mathf.FloorToInt(poolStand.x), Mathf.FloorToInt(poolStand.z), Mathf.Max(90, Mathf.FloorToInt(wf.Lip.y) + 6)) + 1.02f;
+            AddView("falls-pool", poolStand, wf.Lip + Vector3.down * 5f);
+
+            // Part way up the spire's stair (BuildCrystalSpire turns 1.3 times from the falls' mesa), looking down
+            // into the chamber.
+            Vector2 toFalls = (falls.Center - hollow.Center).normalized;
+            float theta = Mathf.Atan2(toFalls.y, toFalls.x) + 0.45f * 1.3f * Mathf.PI * 2f;
+            Vector2 dir = new Vector2(Mathf.Cos(theta), Mathf.Sin(theta));
+            Vector3 caveStand = new Vector3(hollow.Center.x + dir.x * 7.2f, 0, hollow.Center.y + dir.y * 7.2f);
+            int caveFloor = Mathf.FloorToInt(falls.MesaTop + 0.45f * (hollow.Top - falls.MesaTop));
+            caveStand.y = TopSolid(Mathf.FloorToInt(caveStand.x), Mathf.FloorToInt(caveStand.z), caveFloor + 2) + 1.02f;
+            AddView("skyglass-cave", caveStand, new Vector3(hollow.Center.x, falls.MesaTop + 5f, hollow.Center.y));
+
+            AddView("garden", garden.Checkpoint, beacon + Vector3.up * 8f);
+            AddView("summit", beacon + new Vector3(4f, -2f, -4f), Flat(meadow.Center, meadow.Top - 2f));
+
+            // The meadow's rim on the side away from the steps, looking down into the clouds.
+            Vector2 away = (meadow.Center - steps.Center).normalized;
+            Vector3 edge = Flat(meadow.Center, 0f);
+            for (float t = 0f; t < 30f; t += 0.5f)
+            {
+                Vector2 probe = meadow.Center + away * t;
+                int top = TopSolid(Mathf.FloorToInt(probe.x), Mathf.FloorToInt(probe.y), 80);
+                if (top < 30)
+                {
+                    break;
+                }
+                edge = new Vector3(probe.x, top + 1.02f, probe.y);
+            }
+            Vector3 awayFlat = new Vector3(away.x, 0, away.y);
+            edge -= awayFlat * 0.8f;
+            AddView("island-edge", edge, edge + awayFlat * 30f + Vector3.down * 26f);
+
+            AddView("night", garden.Checkpoint, beacon + Vector3.up * 4f, 0.86f);
+            AddView("whale", summit.Checkpoint, _layout.WhaleShotLook, kind: ViewKind.Whale);
+            AddView("tuft", _layout.Spawn, beacon, kind: ViewKind.Tuft);
         }
 
         private Vector3 SurfacePoint(Vector2 p)

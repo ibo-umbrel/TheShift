@@ -10,10 +10,16 @@ namespace TheShift.World
         public BlockType Type;
     }
 
+    /// <summary>Anything blocks can be read from by position: one volume, or the whole streamed world.</summary>
+    public interface IVoxelSource
+    {
+        BlockType Get(int x, int y, int z);
+    }
+
     public static class VoxelRaycast
     {
         /// <summary>Grid traversal (Amanatides and Woo). Hits anything targetable: cubes, plants, lanterns.</summary>
-        public static bool Cast(VoxelVolume volume, Vector3 origin, Vector3 direction, float maxDistance, out VoxelHit hit)
+        public static bool Cast(IVoxelSource volume, Vector3 origin, Vector3 direction, float maxDistance, out VoxelHit hit)
         {
             hit = default;
             direction.Normalize();

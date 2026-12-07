@@ -55,6 +55,13 @@ namespace TheShift.UI
 
         public bool Visible { get; set; }
 
+        /// <summary>Points the compass and height gauge at a new summit (the next level's beacon).</summary>
+        public void SetGoal(Vector3 goal, float startHeight)
+        {
+            _goal = goal;
+            _startHeight = startHeight;
+        }
+
         public void Build(Transform canvas, PlayerController player, PlayerInteraction interaction, Vector3 goal, float startHeight)
         {
             _player = player;

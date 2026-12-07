@@ -157,6 +157,14 @@ namespace TheShift.World
                 case TexLayer.FlowerWhite: return Flower(x, y, new Color(0.96f, 0.95f, 0.9f), new Color(0.95f, 0.75f, 0.2f), 83);
                 case TexLayer.Fern: return Fern(x, y);
                 case TexLayer.Vine: return Vine(x, y);
+                case TexLayer.BasaltSide: return Opaque(BasaltSide(x, y));
+                case TexLayer.BasaltTop: return Opaque(BasaltTop(x, y));
+                case TexLayer.Snow: return Opaque(Snow(x, y));
+                case TexLayer.PackedIce: return Opaque(PackedIce(x, y));
+                case TexLayer.Verdigris: return Opaque(Verdigris(x, y));
+                case TexLayer.FrostLanternSide: return FrostLanternSide(x, y);
+                case TexLayer.FrostLanternTop: return FrostLanternTop(x, y);
+                case TexLayer.Icicle: return Icicle(x, y);
                 default: return new Color32(255, 0, 255, 0);
             }
         }
@@ -543,6 +551,170 @@ namespace TheShift.World
                 if (Mathf.Abs(x - sx) < 1.8f && (y + s * 2) % 4 == 0 && y > H(s, 0, 121) * 6f)
                 {
                     return new Color(0.36f, 0.52f, 0.2f);
+                }
+            }
+            return Clear;
+        }
+
+        // ---- level 2: the rime spindle ----
+
+        private static Color BasaltSide(int x, int y)
+        {
+            // Long vertical columns with dark joints between them, faintly blue.
+            var c = new Color(0.2f, 0.215f, 0.26f);
+            int column = (x + (H(0, y / 6, 131) > 0.7f ? 1 : 0)) / 5;
+            c = Shade(c, 0.86f + H(column, 0, 132) * 0.2f + (V(x, y, 4, 133) - 0.5f) * 0.12f + (H(x, y, 134) - 0.5f) * 0.05f);
+            int edge = (x + (H(0, y / 6, 131) > 0.7f ? 1 : 0)) % 5;
+            if (edge == 0)
+            {
+                c = Shade(c, 0.62f);
+            }
+            if (y % 6 == 0 && H(column, y, 135) > 0.55f)
+            {
+                c = Shade(c, 0.7f);
+            }
+            if (H(x, y, 136) > 0.97f)
+            {
+                c = new Color(0.4f, 0.44f, 0.5f);
+            }
+            return c;
+        }
+
+        private static Color BasaltTop(int x, int y)
+        {
+            // The ends of the columns: a mosaic of six-sided cells.
+            float best = 99f;
+            float second = 99f;
+            int cell = 0;
+            for (int i = 0; i < 7; i++)
+            {
+                float cx = (i % 3) * 5.5f + (i / 3 % 2) * 2.7f + H(i, 0, 141) * 1.5f;
+                float cy = (i / 3) * 5.6f + H(i, 1, 141) * 1.5f;
+                for (int wx = -1; wx <= 1; wx++)
+                {
+                    for (int wy = -1; wy <= 1; wy++)
+                    {
+                        float dx = x - (cx + wx * 16f);
+                        float dy = y - (cy + wy * 16f);
+                        float d = Mathf.Sqrt(dx * dx + dy * dy);
+                        if (d < best)
+                        {
+                            second = best;
+                            best = d;
+                            cell = i;
+                        }
+                        else if (d < second)
+                        {
+                            second = d;
+                        }
+                    }
+                }
+            }
+            var c = Shade(new Color(0.23f, 0.245f, 0.29f), 0.85f + H(cell, 2, 142) * 0.25f);
+            if (second - best < 0.9f)
+            {
+                c = Shade(c, 0.6f);
+            }
+            return c;
+        }
+
+        private static Color Snow(int x, int y)
+        {
+            var c = new Color(0.9f, 0.93f, 0.98f);
+            c = Shade(c, 0.95f + V(x, y, 8, 151) * 0.06f + (H(x, y, 152) - 0.5f) * 0.04f);
+            if (H(x, y, 153) > 0.93f)
+            {
+                c = new Color(1f, 1f, 1f);
+            }
+            if (V(x, y, 4, 154) < 0.18f)
+            {
+                c = Color.Lerp(c, new Color(0.72f, 0.8f, 0.92f), 0.35f);
+            }
+            return c;
+        }
+
+        private static Color PackedIce(int x, int y)
+        {
+            var c = new Color(0.62f, 0.8f, 0.92f);
+            c = Shade(c, 0.9f + V(x, y, 8, 161) * 0.14f);
+            // Pale cracks and trapped bubbles.
+            float crack = V(x, y, 4, 162);
+            if (Mathf.Abs(crack - 0.5f) < 0.03f)
+            {
+                c = new Color(0.9f, 0.97f, 1f);
+            }
+            if (H(x, y, 163) > 0.95f)
+            {
+                c = Color.Lerp(c, Color.white, 0.6f);
+            }
+            if ((x + y * 3) % 11 == 0)
+            {
+                c = Shade(c, 1.06f);
+            }
+            return c;
+        }
+
+        private static Color Verdigris(int x, int y)
+        {
+            // Riveted copper plates gone green, with brown copper showing at the worn seams.
+            var green = new Color(0.33f, 0.62f, 0.55f);
+            var c = Shade(green, 0.86f + V(x, y, 4, 171) * 0.22f + (H(x, y, 172) - 0.5f) * 0.06f);
+            bool seam = x % 8 == 0 || y % 8 == 0;
+            if (seam)
+            {
+                c = Color.Lerp(new Color(0.5f, 0.3f, 0.18f), c, 0.35f + H(x, y, 173) * 0.3f);
+            }
+            if ((x % 8 == 2 || x % 8 == 6) && (y % 8 == 2 || y % 8 == 6))
+            {
+                c = Shade(c, 1.25f);
+            }
+            if (V(x, y, 8, 174) > 0.75f && !seam)
+            {
+                c = Color.Lerp(c, new Color(0.62f, 0.82f, 0.74f), 0.4f);
+            }
+            return c;
+        }
+
+        private static Color32 FrostLanternSide(int x, int y)
+        {
+            bool frame = x <= 1 || x >= 14 || y <= 1 || y >= 14 || y == 7 || y == 8;
+            if (frame)
+            {
+                return Opaque(Shade(new Color(0.24f, 0.4f, 0.38f), 0.85f + H(x, y, 181) * 0.25f));
+            }
+            float dx = (x - 7.5f) / 7f;
+            float dy = (y - 7.5f) / 7f;
+            float glow = 1f - Mathf.Clamp01(dx * dx + dy * dy);
+            var c = Color.Lerp(new Color(0.3f, 0.62f, 0.95f), new Color(0.85f, 0.96f, 1f), glow);
+            return Opaque(c, 0.7f + glow * 0.3f);
+        }
+
+        private static Color32 FrostLanternTop(int x, int y)
+        {
+            if (x >= 6 && x <= 9 && y >= 6 && y <= 9)
+            {
+                return Opaque(new Color(0.75f, 0.92f, 1f), 1f);
+            }
+            return Opaque(Shade(new Color(0.24f, 0.4f, 0.38f), 0.85f + H(x, y, 182) * 0.25f));
+        }
+
+        private static Color32 Icicle(int x, int y)
+        {
+            // Hanging spikes: thick at the top of the tile, pointed at the bottom.
+            for (int s = 0; s < 4; s++)
+            {
+                float sx = 2f + s * 4f + H(s, 0, 191) * 1.5f;
+                float length = 7f + H(s, 1, 191) * 8f;
+                float fromTop = 15 - y;
+                if (fromTop > length)
+                {
+                    continue;
+                }
+                float half = 1.3f * (1f - fromTop / length) + 0.2f;
+                if (Mathf.Abs(x - sx) < half)
+                {
+                    var c = Color.Lerp(new Color(0.95f, 0.99f, 1f), new Color(0.58f, 0.78f, 0.92f), fromTop / length);
+                    return c;
                 }
             }
             return Clear;

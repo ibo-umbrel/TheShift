@@ -8,7 +8,7 @@ namespace TheShift.Player
     /// <summary>
     /// Falling off an island: once the player drops past the fall line the view tips up toward the islands shrinking
     /// overhead, the wind roars, arms flail, air streaks past, the clouds swallow everything in white, and the player
-    /// wakes back at the beginning of the first island.
+    /// wakes back at the latest checkpoint: the start of the level being climbed, which is the previous summit.
     /// </summary>
     public sealed class FallSequence : MonoBehaviour
     {
@@ -22,6 +22,14 @@ namespace TheShift.Player
         public bool Active => _state != State.Idle;
         public bool IsFalling => _state == State.Falling;
         public int FallCount { get; private set; }
+
+        /// <summary>Where a fall carries the player back to, and the way they face there.</summary>
+        public Vector3 Checkpoint { get; private set; }
+        public float CheckpointYaw { get; private set; }
+        public bool HasCheckpoint { get; private set; }
+
+        /// <summary>The fall line the last fall crossed (it depends on the level and what lies below).</summary>
+        public float LastFallLine { get; private set; } = GameConfig.FallLineY;
 
         public event Action Started;
         public event Action Respawned;
@@ -86,9 +94,14 @@ namespace TheShift.Player
                 case State.Idle:
                     // Only crossing the fall line is a fall. Above it a drop may always end on a block, however high
                     // it is, so the player's own ground contact decides it there.
-                    if (_player.MovementEnabled && _player.Position.y < GameConfig.FallLineY)
+                    if (_player.MovementEnabled)
                     {
-                        Begin();
+                        float line = _world.FallLineAt(_player.Position);
+                        if (_player.Position.y < line)
+                        {
+                            LastFallLine = line;
+                            Begin();
+                        }
                     }
                     break;
                 case State.Falling:
@@ -98,6 +111,14 @@ namespace TheShift.Player
                     UpdateRecovering(dt);
                     break;
             }
+        }
+
+        /// <summary>Makes this the point every later fall returns to.</summary>
+        public void SetCheckpoint(Vector3 position, float yaw)
+        {
+            Checkpoint = position;
+            CheckpointYaw = yaw;
+            HasCheckpoint = true;
         }
 
         private void Begin()
@@ -148,9 +169,11 @@ namespace TheShift.Player
         {
             _state = State.Recovering;
             _timer = 0f;
-            // Every fall starts the climb again at the beginning of the first island, facing the way the climb began.
+            // Every fall starts the level again at its checkpoint, facing the way the level's climb begins.
             WorldLayout layout = _world.Layout;
-            _player.ResetTo(ClearOfBlocks(layout.Spawn), layout.SpawnYaw, -6f);
+            Vector3 point = HasCheckpoint ? Checkpoint : layout.Spawn;
+            float yaw = HasCheckpoint ? CheckpointYaw : layout.SpawnYaw;
+            _player.ResetTo(ClearOfBlocks(point), yaw, -6f);
             _player.MovementEnabled = false;
             _hands.FallPose = 0f;
             SetStreaks(0f);
@@ -159,7 +182,7 @@ namespace TheShift.Player
             Respawned?.Invoke();
         }
 
-        /// <summary>The player may have built on the start since: rise out of any block placed there.</summary>
+        /// <summary>The player may have built on the checkpoint since: rise out of any block placed there.</summary>
         private Vector3 ClearOfBlocks(Vector3 point)
         {
             for (int k = 0; k < 6 && _player.Collides(point); k++)

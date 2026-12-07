@@ -1,10 +1,13 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace TheShift.Environment
 {
     /// <summary>
-    /// Drives the sun, moon, sky gradient, fog and ambient light from golden sunset into a starry night.
-    /// Everything is pushed to shader globals so sky, fog, water and blocks agree on the light.
+    /// Drives the sun, moon, sky gradient, fog and ambient light from evening into a starry night. Each level names a
+    /// sky preset in the level catalog (Sunset for level 1's golden evening, Frost for level 2's cold blue dusk); the
+    /// cycle blends from one preset to the next when the climb moves on. Everything is pushed to shader globals so
+    /// sky, fog, water and blocks agree on the light.
     /// </summary>
     public sealed class DayNightCycle : MonoBehaviour
     {
@@ -32,6 +35,13 @@ namespace TheShift.Environment
         private Material _skyMaterial;
         private float _sunAzimuth;
         private SkyKey[] _keys;
+        private SkyKey[] _fromKeys;
+        private float _blend = 1f;
+        private float _blendSpeed;
+        private readonly Dictionary<string, SkyKey[]> _presets = new Dictionary<string, SkyKey[]>();
+
+        /// <summary>The sky preset in use, or being blended to.</summary>
+        public string Preset { get; private set; }
 
         public void Initialise(float sunAzimuthDegrees)
         {
@@ -52,7 +62,7 @@ namespace TheShift.Environment
             RenderSettings.ambientLight = new Color(0.3f, 0.3f, 0.35f);
             RenderSettings.fog = false;
 
-            _keys = new[]
+            _presets["Sunset"] = new[]
             {
                 Key(0.00f, "#3E5C9C", "#FFA463", "#F0A68C", "#FFB86E", 2.0f, "#9496B8", "#B08272", "#FFC08C", "#7E6CA6", 0.0013f),
                 Key(0.25f, "#33478A", "#FF8A4E", "#E88F7A", "#FF9750", 1.7f, "#8880AA", "#A07068", "#FFA47A", "#6E5E98", 0.0015f),
@@ -61,7 +71,48 @@ namespace TheShift.Environment
                 Key(0.78f, "#03050E", "#0F1A33", "#101624", "#000000", 0.0f, "#1C2340", "#10131F", "#4A5675", "#151829", 0.0022f),
                 Key(1.00f, "#03050E", "#0F1A33", "#101624", "#000000", 0.0f, "#1C2340", "#10131F", "#4A5675", "#151829", 0.0042f)
             };
+            // A cold, clear dusk: pale ice-blue horizon, low white sun, violet shadows, a green-teal night.
+            _presets["Frost"] = new[]
+            {
+                Key(0.00f, "#4F7FBF", "#D8E9F2", "#A9C6DA", "#F4F1E6", 1.8f, "#9FB8D6", "#6E7F99", "#F2F6FA", "#8597C2", 0.0016f),
+                Key(0.25f, "#3D69AD", "#C4DCEB", "#93B2CF", "#E6E6DC", 1.5f, "#8EA6CC", "#62718C", "#E0E9F2", "#7586B5", 0.0018f),
+                Key(0.45f, "#273F80", "#8FB3D1", "#5C7BA0", "#C9D6E8", 0.9f, "#64789E", "#4A566E", "#B8CBE0", "#56628F", 0.0021f),
+                Key(0.60f, "#0B1830", "#2E5560", "#1C3340", "#000000", 0.0f, "#2A3E52", "#1A2433", "#5A8090", "#1E2C40", 0.0024f),
+                Key(0.78f, "#020812", "#0A2228", "#0A161C", "#000000", 0.0f, "#18303A", "#0C161C", "#3E6670", "#102028", 0.0024f),
+                Key(1.00f, "#020812", "#0A2228", "#0A161C", "#000000", 0.0f, "#18303A", "#0C161C", "#3E6670", "#102028", 0.0044f)
+            };
+            Preset = "Sunset";
+            _keys = _presets[Preset];
             Apply();
+        }
+
+        /// <summary>
+        /// Switches to a level's sky preset, blending over the given time (0 switches at once). Unknown names keep
+        /// the current sky and log an error.
+        /// </summary>
+        public void SetPreset(string name, float blendSeconds)
+        {
+            if (string.IsNullOrEmpty(name) || name == Preset)
+            {
+                return;
+            }
+            if (!_presets.TryGetValue(name, out SkyKey[] keys))
+            {
+                Debug.LogError($"[TheShift] Unknown sky preset '{name}'");
+                return;
+            }
+            Preset = name;
+            if (blendSeconds <= 0f)
+            {
+                _keys = keys;
+                _blend = 1f;
+                Apply();
+                return;
+            }
+            _fromKeys = _keys;
+            _keys = keys;
+            _blend = 0f;
+            _blendSpeed = 1f / blendSeconds;
         }
 
         private static SkyKey Key(float t, string zenith, string horizon, string low, string sun, float sunIntensity, string ambSky, string ambGround, string cloudLit, string cloudShade, float fog)
@@ -93,35 +144,57 @@ namespace TheShift.Environment
             {
                 TimeOfDay = Mathf.Min(1f, TimeOfDay + Time.deltaTime / Levels.DayLengthSeconds);
             }
+            if (_blend < 1f)
+            {
+                _blend = Mathf.Min(1f, _blend + Time.unscaledDeltaTime * _blendSpeed);
+            }
             Apply();
         }
 
         private SkyKey Sample(float t)
         {
-            for (int i = 0; i < _keys.Length - 1; i++)
+            SkyKey current = Sample(_keys, t);
+            if (_blend >= 1f || _fromKeys == null)
             {
-                if (t <= _keys[i + 1].T)
+                return current;
+            }
+            float f = Mathf.SmoothStep(0f, 1f, _blend);
+            return Mix(Sample(_fromKeys, t), current, f);
+        }
+
+        private static SkyKey Mix(SkyKey a, SkyKey b, float f)
+        {
+            return new SkyKey
+            {
+                T = b.T,
+                Zenith = Color.Lerp(a.Zenith, b.Zenith, f),
+                Horizon = Color.Lerp(a.Horizon, b.Horizon, f),
+                Low = Color.Lerp(a.Low, b.Low, f),
+                Sun = Color.Lerp(a.Sun, b.Sun, f),
+                AmbientSky = Color.Lerp(a.AmbientSky, b.AmbientSky, f),
+                AmbientGround = Color.Lerp(a.AmbientGround, b.AmbientGround, f),
+                CloudLit = Color.Lerp(a.CloudLit, b.CloudLit, f),
+                CloudShade = Color.Lerp(a.CloudShade, b.CloudShade, f),
+                FogDensity = Mathf.Lerp(a.FogDensity, b.FogDensity, f)
+            };
+        }
+
+        private static SkyKey Sample(SkyKey[] keys, float t)
+        {
+            for (int i = 0; i < keys.Length - 1; i++)
+            {
+                if (t <= keys[i + 1].T)
                 {
-                    float f = Mathf.InverseLerp(_keys[i].T, _keys[i + 1].T, t);
+                    float f = Mathf.InverseLerp(keys[i].T, keys[i + 1].T, t);
                     f = f * f * (3f - 2f * f);
-                    var a = _keys[i];
-                    var b = _keys[i + 1];
-                    return new SkyKey
-                    {
-                        T = t,
-                        Zenith = Color.Lerp(a.Zenith, b.Zenith, f),
-                        Horizon = Color.Lerp(a.Horizon, b.Horizon, f),
-                        Low = Color.Lerp(a.Low, b.Low, f),
-                        Sun = Color.Lerp(a.Sun, b.Sun, f),
-                        AmbientSky = Color.Lerp(a.AmbientSky, b.AmbientSky, f),
-                        AmbientGround = Color.Lerp(a.AmbientGround, b.AmbientGround, f),
-                        CloudLit = Color.Lerp(a.CloudLit, b.CloudLit, f),
-                        CloudShade = Color.Lerp(a.CloudShade, b.CloudShade, f),
-                        FogDensity = Mathf.Lerp(a.FogDensity, b.FogDensity, f)
-                    };
+                    SkyKey a = keys[i];
+                    SkyKey b = keys[i + 1];
+                    SkyKey mixed = Mix(a, b, f);
+                    mixed.T = t;
+                    return mixed;
                 }
             }
-            return _keys[_keys.Length - 1];
+            return keys[keys.Length - 1];
         }
 
         private static Vector3 FromAngles(float azimuthDeg, float elevationDeg)

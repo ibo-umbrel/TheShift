@@ -354,7 +354,7 @@ namespace TheShift.Network
             if (now >= _nextAnnounce)
             {
                 _nextAnnounce = now + 1f;
-                _announcer.Announce(HostPort, LocalName, PlayerCount, GameConfig.LanMaxPlayers, _world.Layout.Level);
+                _announcer.Announce(HostPort, LocalName, PlayerCount, GameConfig.LanMaxPlayers, _world.CurrentLevel);
             }
             if (now >= _nextSync)
             {
@@ -383,7 +383,7 @@ namespace TheShift.Network
                         return;
                     }
                     _host = new LanConnection(_connecting);
-                    _host.Send(new PacketWriter(LanMessage.Hello).Int(LanProtocol.Version).String(LocalName).Int(_world.Layout.Level).ToFrame());
+                    _host.Send(new PacketWriter(LanMessage.Hello).Int(LanProtocol.Version).String(LocalName).Int(_world.CurrentLevel).ToFrame());
                 }
                 else if (Time.unscaledTime - _connectStarted > ConnectTimeout)
                 {
@@ -488,9 +488,9 @@ namespace TheShift.Network
                 return;
             }
             int level = reader.Int();
-            if (level != _world.Layout.Level)
+            if (level != _world.CurrentLevel)
             {
-                Reject(peer, $"That world is on level {_world.Layout.Level}. Pick it from the list to switch levels and join");
+                Reject(peer, $"That world is on level {_world.CurrentLevel}. Pick it from the list to switch levels and join");
                 return;
             }
             if (PlayerCount >= GameConfig.LanMaxPlayers)

@@ -55,7 +55,8 @@ namespace TheShift.UI
         public Action OnQuit;
         public Action OnJoinLan;
         private readonly UIButton _begin;
-        private readonly UIButton _beginSecond;
+        private readonly UIButton _continue;
+        private int _continueLevel;
         private readonly UIButton _join;
         private readonly RectTransform _loading;
         private readonly RectTransform _loadingFill;
@@ -72,15 +73,16 @@ namespace TheShift.UI
 
             _tagline = UIFactory.Label("Tagline", Root, new Vector2(0.5f, 0.5f), new Vector2(-400f, -26f), new Vector2(900f, 40f), "Climb from the lowest island to the highest.", 3f, UIArt.Cream, TextAlign.Center, false);
             _tagline.ShadowColor = new Color(0.15f, 0.06f, 0.05f, 0.9f);
-            var levels = UIFactory.Label("Levels", Root, new Vector2(0.5f, 0.5f), new Vector2(-400f, -64f), new Vector2(900f, 30f), "Level 2 is a longer climb across more islands.", 2f, new Color(1f, 0.88f, 0.72f), TextAlign.Center, false);
+            var levels = UIFactory.Label("Levels", Root, new Vector2(0.5f, 0.5f), new Vector2(-400f, -64f), new Vector2(900f, 30f), "Every summit leads straight on to the next level.", 2f, new Color(1f, 0.88f, 0.72f), TextAlign.Center, false);
             levels.ShadowColor = new Color(0.15f, 0.06f, 0.05f, 0.9f);
 
-            _begin = new UIButton(Root, "Begin level 1", new Vector2(0.5f, 0.5f), new Vector2(-400f, -140f), new Vector2(456f, 96f), 4f);
-            _begin.OnClick = () => OnBeginLevel?.Invoke(1);
+            _begin = new UIButton(Root, "Begin the climb", new Vector2(0.5f, 0.5f), new Vector2(-400f, -140f), new Vector2(456f, 96f), 4f);
+            _begin.OnClick = () => OnBeginLevel?.Invoke(Levels.First);
             Menu.Add(_begin);
-            _beginSecond = new UIButton(Root, "Begin level 2", new Vector2(0.5f, 0.5f), new Vector2(-400f, -244f), new Vector2(456f, 84f), 4f);
-            _beginSecond.OnClick = () => OnBeginLevel?.Invoke(2);
-            Menu.Add(_beginSecond);
+            // Back on the title partway up the climb: carry on from the start of the level reached.
+            _continue = new UIButton(Root, "Continue", new Vector2(0.5f, 0.5f), new Vector2(-400f, -244f), new Vector2(456f, 84f), 4f);
+            _continue.OnClick = () => OnBeginLevel?.Invoke(_continueLevel);
+            Menu.Add(_continue);
 #if !UNITY_WEBGL
             _join = new UIButton(Root, "Join a LAN game", new Vector2(0.5f, 0.5f), new Vector2(-400f, -340f), new Vector2(400f, 72f), 3f);
             _join.OnClick = () => OnJoinLan?.Invoke();
@@ -103,9 +105,17 @@ namespace TheShift.UI
         {
             _loading.gameObject.SetActive(!done);
             _begin.Root.gameObject.SetActive(done);
-            _beginSecond.Root.gameObject.SetActive(done);
+            _continue.Root.gameObject.SetActive(done && _continueLevel > Levels.First);
             _join?.Root.gameObject.SetActive(done);
             _loadingFill.sizeDelta = new Vector2(420f * progress, 14f);
+        }
+
+        /// <summary>Offers to carry on from the start of a level past the first (hidden for level 1).</summary>
+        public void SetContinueLevel(int level)
+        {
+            _continueLevel = level;
+            _continue.Label.Text = $"Continue at level {level}";
+            _continue.Root.gameObject.SetActive(_begin.Root.gameObject.activeSelf && level > Levels.First);
         }
 
         /// <summary>Replaces the tagline with a message, such as why a LAN game ended.</summary>
@@ -162,11 +172,9 @@ namespace TheShift.UI
     {
         public Action OnExplore;
         public Action OnTitle;
-        public Action OnNextLevel;
         private readonly PixelText _stats;
         private readonly PixelText _heading;
         private readonly PixelText _name;
-        private readonly UIButton _next;
         private readonly UIButton _explore;
         private readonly UIButton _title;
 
@@ -181,30 +189,23 @@ namespace TheShift.UI
             _heading.ShadowColor = new Color(0.12f, 0.05f, 0.03f, 0.9f);
             _stats = UIFactory.Label("Stats", Root, new Vector2(0.5f, 0f), new Vector2(0, 222f), new Vector2(1400f, 40f), "", 3f, new Color(1f, 0.9f, 0.76f), TextAlign.Center);
             _stats.ShadowColor = new Color(0f, 0f, 0f, 0.8f);
-            // The next level comes first, so Enter takes the player straight on.
-            _next = new UIButton(Root, "On to level 2", new Vector2(0.5f, 0f), new Vector2(0f, 110f), new Vector2(420f, 84f), 3f);
-            _next.OnClick = () => OnNextLevel?.Invoke();
-            Menu.Add(_next);
             _explore = new UIButton(Root, "Keep exploring", new Vector2(0.5f, 0f), new Vector2(-230f, 110f), new Vector2(420f, 84f), 3f);
             _explore.OnClick = () => OnExplore?.Invoke();
             Menu.Add(_explore);
             _title = new UIButton(Root, "Back to the title", new Vector2(0.5f, 0f), new Vector2(230f, 110f), new Vector2(420f, 84f), 3f);
             _title.OnClick = () => OnTitle?.Invoke();
             Menu.Add(_title);
-            SetLevel(1, false);
+            SetLevel(1);
         }
 
-        /// <summary>Names the level just finished, and offers the next one when there is one to go on to.</summary>
-        public void SetLevel(int level, bool hasNext)
+        /// <summary>
+        /// Names the level just finished. The ending only shows where the climb stops: on the last level, or in a LAN
+        /// world, which stays on its level; otherwise a summit leads straight on to the next level.
+        /// </summary>
+        public void SetLevel(int level)
         {
             _name.Text = $"The Shift  ·  level {level}";
             _heading.Text = level >= Levels.Last ? "You reached the high summit" : "You reached the summit";
-            _next.Root.gameObject.SetActive(hasNext);
-            _next.Interactable = hasNext;
-            _next.Label.Text = $"On to level {level + 1}";
-            float spread = hasNext ? 460f : 230f;
-            _explore.Root.anchoredPosition = new Vector2(-spread, 110f);
-            _title.Root.anchoredPosition = new Vector2(spread, 110f);
         }
 
         public void SetStats(float seconds, int gathered, int placed, int falls)

@@ -4,16 +4,21 @@ All notable changes to The Shift. The newest version is at the top.
 
 ## Unreleased
 
-**New: level 2**
+**New: one continuous climb, level after level**
 
-- **A second, longer climb** across fourteen islands on the way up, for about 15 to 20 minutes on a first try. It
-  is harder because of the way up, not because of anything that fights back: a row of sea stacks to hop, a causeway
-  with three broken stretches, the Twinfalls and the cave spiralling up the Deepglass spire, six drift stones, four
-  basalt fingers, a broken aqueduct to the bell ruins and a long collapsed stair to the summit.
-- **Start either level** from the title screen ("Begin level 1", "Begin level 2"), or choose "On to level 2" at
-  level 1's summit. Level 2 has a longer sunset to match.
-- LAN worlds carry their level: the list shows it, and picking a world on the other level switches to it first.
-  Version 1.2.0 and this version cannot join each other's worlds.
+- **Level 2 starts on level 1's summit.** Reaching the column of light plays a short cutscene while the next level
+  streams in around the summit, then the climb carries on from exactly where it stopped, with no loading screen.
+  Only the level you are on and the one before it are kept loaded; the older one is let go once the next has loaded.
+- **Level 2, the Rime Spindle:** a frozen climb of basalt pipes, rime shelves, copper harp frames and a fluted ice
+  spindle under a cold white sky, built for jumping rather than building: beam gaps, a pipe comb, a ring of pipe
+  tops and a ledge that spirals round the spindle with four gaps to jump.
+- **Checkpoints.** Each level's start is a checkpoint: a fall puts you back there, not back on level 1.
+- The title screen has "Begin the climb", and "Continue at level N" once you have reached a later level.
+- Every level is described in `Assets/TheShift/Resources/Levels/LevelCatalog.json` (number, start, summit,
+  generator, sky), with concept images in `reference/concept/levels/` and a guide to making new ones in
+  `docs/level-playbook.md`.
+- LAN worlds stay on level 1 and end at its summit as before. Version 1.2.0 and this version cannot join each
+  other's worlds.
 
 **Removed: the summit whale encounter**
 
@@ -27,8 +32,8 @@ All notable changes to The Shift. The newest version is at the top.
   4 blocks below the bottom of the world, where nothing is generated and nothing can be placed. Before, any drop
   faster than 9 m/s with open air under the middle of the player started it, even when the player was about to land
   on a block.
-- **A fall starts the climb again at the beginning of the first island,** facing the summit, with no speed, camera
-  shake or fall effects left over. Before, it put the player back on ground they had stood on a few seconds earlier.
+- **A fall starts again at the last checkpoint** (the start of the level you are on), facing the summit, with no
+  speed, camera shake or fall effects left over. Before, it put the player back on ground they had stood on a few seconds earlier.
 - **The sound no longer cuts out.** One of the whale's three songs was synthesised entirely as invalid samples
   (not-a-number), and whenever the whale sang it every sound in the game went silent for its 13 seconds. Any such
   sample is now reported as an error and silenced.

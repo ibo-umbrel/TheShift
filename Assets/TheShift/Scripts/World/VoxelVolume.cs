@@ -4,10 +4,11 @@ using UnityEngine;
 namespace TheShift.World
 {
     /// <summary>
-    /// A box of blocks. The playable world is one volume; distant scenery islands are small volumes of their own.
+    /// A box of blocks. Each level of the climb is one volume (its region); distant scenery islands are small volumes
+    /// of their own.
     /// Also holds the cached lighting data the mesher reads.
     /// </summary>
-    public sealed class VoxelVolume
+    public sealed class VoxelVolume : IVoxelSource
     {
         public const byte UnknownVisibility = 255;
 
@@ -94,10 +95,22 @@ namespace TheShift.World
 
         public void RebuildEmittersAndHeight()
         {
+            foreach (object _ in RebuildEmittersAndHeightSteps())
+            {
+            }
+        }
+
+        /// <summary>The same scan, pausing every few layers so it can run while the game keeps going.</summary>
+        public IEnumerable<object> RebuildEmittersAndHeightSteps()
+        {
             Emitters.Clear();
             MaxSolidY = 0;
             for (int y = 0; y < SizeY; y++)
             {
+                if ((y & 3) == 3)
+                {
+                    yield return null;
+                }
                 for (int z = 0; z < SizeZ; z++)
                 {
                     int row = (y * SizeZ + z) * SizeX;

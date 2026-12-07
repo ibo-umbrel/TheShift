@@ -36,7 +36,8 @@ namespace TheShift.Network
     public static class LanProtocol
     {
         // 2: the discovery beacon and the hello carry the level, since host and guest must build the same world.
-        public const int Version = 2;
+        // 3: level 2 is the rime spindle, and a world on level 2 holds levels 1 and 2 as one continuous world.
+        public const int Version = 3;
         public const string DiscoveryTag = "THESHIFT";
         /// <summary>Largest message accepted from the network; the welcome with a big edit log stays far below it.</summary>
         public const int MaxMessageBytes = 4 * 1024 * 1024;

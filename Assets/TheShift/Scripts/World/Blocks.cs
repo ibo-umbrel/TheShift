@@ -28,6 +28,13 @@ namespace TheShift.World
         FlowerWhite,
         Fern,
         Vine,
+        // Level 2, the rime spindle: cold stone, snow, ice and old copper.
+        Basalt,
+        Snow,
+        PackedIce,
+        Verdigris,
+        FrostLantern,
+        Icicle,
         Count
     }
 
@@ -78,6 +85,14 @@ namespace TheShift.World
         FlowerWhite,
         Fern,
         Vine,
+        BasaltSide,
+        BasaltTop,
+        Snow,
+        PackedIce,
+        Verdigris,
+        FrostLanternSide,
+        FrostLanternTop,
+        Icicle,
         Count
     }
 
@@ -182,6 +197,30 @@ namespace TheShift.World
             defs[(int)BlockType.FlowerWhite] = Plant("Cloud daisy", TexLayer.FlowerWhite, new Color(0.95f, 0.95f, 0.9f));
             defs[(int)BlockType.Fern] = Plant("Fern", TexLayer.Fern, new Color(0.3f, 0.5f, 0.22f));
             defs[(int)BlockType.Vine] = Plant("Vine", TexLayer.Vine, new Color(0.3f, 0.45f, 0.2f));
+
+            // Basalt is slow to mine, so level 2's way up is jumping between the pipes rather than building.
+            defs[(int)BlockType.Basalt] = Cube("Basalt", TexLayer.BasaltTop, TexLayer.BasaltSide, TexLayer.BasaltTop, 2.2f, SoundMaterial.Stone, BlockType.Air, new Color(0.2f, 0.22f, 0.27f));
+            defs[(int)BlockType.Snow] = Cube("Snow", TexLayer.Snow, 0.3f, SoundMaterial.Sand, new Color(0.92f, 0.95f, 1f), true);
+            defs[(int)BlockType.PackedIce] = Cube("Packed ice", TexLayer.PackedIce, 0.7f, SoundMaterial.Glass, new Color(0.7f, 0.86f, 0.96f), true);
+            defs[(int)BlockType.Verdigris] = Cube("Old copper", TexLayer.Verdigris, 1.6f, SoundMaterial.Stone, new Color(0.35f, 0.66f, 0.58f), false);
+            defs[(int)BlockType.FrostLantern] = new BlockDef
+            {
+                DisplayName = "Frost lantern",
+                Shape = BlockShape.Lantern,
+                Solid = false,
+                Opaque = false,
+                Mineable = true,
+                Top = TexLayer.FrostLanternTop,
+                Side = TexLayer.FrostLanternSide,
+                Bottom = TexLayer.FrostLanternTop,
+                Hardness = 0.3f,
+                Sound = SoundMaterial.Glass,
+                Drop = BlockType.FrostLantern,
+                Emission = new Color(0.38f, 0.72f, 1.0f),
+                ParticleColor = new Color(0.6f, 0.85f, 1f)
+            };
+            defs[(int)BlockType.Icicle] = Plant("Icicle", TexLayer.Icicle, new Color(0.8f, 0.92f, 1f));
+            defs[(int)BlockType.Icicle].Sound = SoundMaterial.Glass;
 
             // Cubes drop themselves unless they say otherwise (grass drops soil).
             for (int i = 1; i < defs.Length; i++)
