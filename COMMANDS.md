@@ -79,7 +79,7 @@ Tools/installer/package.sh
 **One version and some platforms only:**
 
 ```bash
-Tools/installer/package.sh 1.2.0 Windows Web
+Tools/installer/package.sh 1.3.0 Windows Web
 ```
 
 Environment variables: `OUT_DIR` changes the output folder, and `MAKENSIS`, `APPIMAGETOOL` and `NSISDIR` point at the

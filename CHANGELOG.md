@@ -2,7 +2,7 @@
 
 All notable changes to The Shift. The newest version is at the top.
 
-## Unreleased
+## Version 1.3.0 (7 December 2026)
 
 **New: one continuous climb, level after level**
 
@@ -17,7 +17,7 @@ All notable changes to The Shift. The newest version is at the top.
 - Every level is described in `Assets/TheShift/Resources/Levels/LevelCatalog.json` (number, start, summit,
   generator, sky), with concept images in `reference/concept/levels/` and a guide to making new ones in
   `docs/level-playbook.md`.
-- LAN worlds stay on level 1 and end at its summit as before. Version 1.2.0 and this version cannot join each
+- LAN worlds stay on level 1 and end at its summit as before. Versions 1.2.0 and 1.3.0 cannot join each
   other's worlds.
 
 **Removed: the summit whale encounter**

@@ -8,7 +8,7 @@
 
 | | |
 | --- | --- |
-| Version | 1.2.0 |
+| Version | 1.3.0 |
 | Platforms | Web browser (WebGL 2), Windows 10/11 (64-bit), Linux (64-bit) |
 | Genre | Exploration, building, climbing |
 | Play time | Two levels in one continuous climb: about 5 to 10 minutes for a first climb of level 1, then level 2, shorter but all jumps |
@@ -54,8 +54,8 @@ On the way:
 
 | Setting | Value |
 | --- | --- |
-| Kind of project | HTML (upload `The-Shift-1.2.0-Web.zip`, tick "This file will be played in the browser") |
-| Also upload | `The-Shift-1.2.0-Windows.zip`, platform Windows; `The-Shift-1.2.0-Linux.zip`, platform Linux |
+| Kind of project | HTML (upload `The-Shift-1.3.0-Web.zip`, tick "This file will be played in the browser") |
+| Also upload | `The-Shift-1.3.0-Windows.zip`, platform Windows; `The-Shift-1.3.0-Linux.zip`, platform Linux |
 | Embed size | 1280 x 720, fullscreen button on, mobile friendly off |
 | Classification | Games |
 | Genre | Adventure |
@@ -68,14 +68,14 @@ On the way:
 
 **Windows installer**
 
-1. Download `The-Shift-1.2.0-Windows-Setup.exe` from the release page and run it.
+1. Download `The-Shift-1.3.0-Windows-Setup.exe` from the release page and run it.
 2. It installs for your user only (no administrator rights needed) into `%LOCALAPPDATA%\Programs\The Shift`, adds a
    Start menu shortcut and, if you keep it ticked, a desktop shortcut.
 3. Uninstall it from **Settings > Apps > Installed apps**, like any other program.
 
 **Windows zip**
 
-1. Download `The-Shift-1.2.0-Windows.zip` from the release page.
+1. Download `The-Shift-1.3.0-Windows.zip` from the release page.
 2. Extract the whole folder anywhere.
 3. Run `TheShift.exe`. No installer and no internet connection are needed.
 
@@ -84,22 +84,22 @@ Choose **More info**, then **Run anyway**.
 
 **Linux AppImage** (any distribution)
 
-1. Download `The-Shift-1.2.0-Linux-x86_64.AppImage` from the release page.
-2. Make it executable (`chmod +x The-Shift-1.2.0-Linux-x86_64.AppImage`, or tick "Allow executing" in the file's
+1. Download `The-Shift-1.3.0-Linux-x86_64.AppImage` from the release page.
+2. Make it executable (`chmod +x The-Shift-1.3.0-Linux-x86_64.AppImage`, or tick "Allow executing" in the file's
    properties) and run it. Nothing is installed.
 3. If it says FUSE is missing, install `libfuse2` (`libfuse2t64` on Ubuntu 24.04), or run it with
    `--appimage-extract-and-run`.
 
 **Linux .deb** (Debian, Ubuntu, Mint, Pop!_OS)
 
-1. Download `The-Shift-1.2.0-Linux-amd64.deb` from the release page.
-2. Install it with `sudo apt install ./The-Shift-1.2.0-Linux-amd64.deb`. The game goes to `/opt/the-shift`, with a
+1. Download `The-Shift-1.3.0-Linux-amd64.deb` from the release page.
+2. Install it with `sudo apt install ./The-Shift-1.3.0-Linux-amd64.deb`. The game goes to `/opt/the-shift`, with a
    menu entry and a `the-shift` command.
 3. Remove it with `sudo apt remove the-shift`.
 
 **Linux zip**
 
-1. Download `The-Shift-1.2.0-Linux.zip` from the release page.
+1. Download `The-Shift-1.3.0-Linux.zip` from the release page.
 2. Extract the whole folder anywhere.
 3. Run `./TheShift.x86_64`. If your archive tool dropped the execute permission, run `chmod +x TheShift.x86_64`
    first.
@@ -108,7 +108,7 @@ Choose **More info**, then **Run anyway**.
 
 Play it on the itch.io page, or run it yourself offline:
 
-1. Download and extract `The-Shift-1.2.0-Web.zip`.
+1. Download and extract `The-Shift-1.3.0-Web.zip`.
 2. Serve the extracted folder over HTTP, for example with Python:
 
    ```powershell
