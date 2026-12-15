@@ -92,6 +92,17 @@ namespace TheShift.Environment
                 Key(0.78f, "#05061A", "#1A1636", "#121024", "#000000", 0.0f, "#1E1E3C", "#12101C", "#4A4670", "#18162C", 0.0022f),
                 Key(1.00f, "#05061A", "#1A1636", "#121024", "#000000", 0.0f, "#1E1E3C", "#12101C", "#4A4670", "#18162C", 0.0042f)
             };
+            // A clear warm afternoon: deep blue zenith, a pale gold haze low down, a strong sun and bright white clouds,
+            // easing into an amber evening.
+            _presets["Highsun"] = new[]
+            {
+                Key(0.00f, "#2F6FC4", "#CFE2F0", "#E8D9B8", "#FFF4DC", 2.2f, "#A9C2E0", "#9C8466", "#FFFFFF", "#9FB2CC", 0.0010f),
+                Key(0.30f, "#2B64B8", "#C6DAEA", "#E6CFA6", "#FFE8C4", 2.0f, "#9FB8D8", "#94785A", "#FFF8EE", "#96A8C4", 0.0011f),
+                Key(0.50f, "#3A5A9E", "#F2C48E", "#E09A62", "#FFC27A", 1.3f, "#8E98B8", "#8A6446", "#FFD8A8", "#8A7E9C", 0.0015f),
+                Key(0.62f, "#141E3E", "#6A4A4E", "#3A2C34", "#000000", 0.0f, "#2C3048", "#1E1A1E", "#7A6270", "#262A40", 0.0020f),
+                Key(0.78f, "#060A1E", "#1C2034", "#121420", "#000000", 0.0f, "#1E2238", "#12121A", "#464C6A", "#181C2E", 0.0020f),
+                Key(1.00f, "#060A1E", "#1C2034", "#121420", "#000000", 0.0f, "#1E2238", "#12121A", "#464C6A", "#181C2E", 0.0040f)
+            };
             Preset = "Sunset";
             _keys = _presets[Preset];
             Apply();

@@ -191,6 +191,11 @@ namespace TheShift.World
                 case TexLayer.CandyCane: return Opaque(CandyCane(x, y));
                 case TexLayer.Bauble: return Bauble(x, y);
                 case TexLayer.StarGold: return StarGold(x, y);
+                case TexLayer.ArchRock: return Opaque(ArchRock(x, y));
+                case TexLayer.CarvedStone: return Opaque(CarvedStone(x, y));
+                case TexLayer.TealTile: return Opaque(TealTile(x, y));
+                case TexLayer.Chain: return Chain(x, y);
+                case TexLayer.Rope: return Rope(x, y);
                 default: return new Color32(255, 0, 255, 0);
             }
         }
@@ -806,6 +811,109 @@ namespace TheShift.World
                 c = new Color(1f, 0.96f, 0.8f);
             }
             return Opaque(c, 0.9f);
+        }
+
+        // ---- the giant archway ----
+
+        /// <summary>Terracotta rock in rough horizontal beds, darker cracks and pale grains.</summary>
+        private static Color ArchRock(int x, int y)
+        {
+            float bed = Mathf.Floor((y + V(x, 0, 6, 601) * 3f) / 4f);
+            Color c = (bed % 3) switch
+            {
+                0 => new Color(0.7f, 0.38f, 0.25f),
+                1 => new Color(0.62f, 0.33f, 0.22f),
+                _ => new Color(0.76f, 0.46f, 0.3f)
+            };
+            c = Shade(c, 0.88f + V(x, y, 4, 602) * 0.2f);
+            if (H(x, y, 603) > 0.93f)
+            {
+                c = Shade(c, 1.25f);
+            }
+            if (V(x, y, 8, 604) < 0.12f)
+            {
+                c = Shade(c, 0.7f);
+            }
+            return c;
+        }
+
+        /// <summary>Dressed sandstone blocks: large courses with thin dark joints.</summary>
+        private static Color CarvedStone(int x, int y)
+        {
+            int course = y / 8;
+            bool joint = y % 8 == 0 || (x + course * 5) % 12 == 0;
+            var c = Shade(new Color(0.82f, 0.64f, 0.47f), 0.9f + V(x, y, 4, 605) * 0.15f);
+            if (joint)
+            {
+                c = Shade(c, 0.66f);
+            }
+            else if (y % 8 == 1)
+            {
+                c = Shade(c, 1.08f);
+            }
+            return c;
+        }
+
+        /// <summary>Overlapping teal clay tiles with a copper sheen on their lower rims.</summary>
+        private static Color TealTile(int x, int y)
+        {
+            int row = y / 4;
+            int ox = (x + (row % 2) * 2) % 4;
+            var c = Shade(new Color(0.18f, 0.52f, 0.5f), 0.88f + H(x / 4, row, 606) * 0.2f);
+            if (y % 4 == 0)
+            {
+                c = Shade(c, 0.62f);
+            }
+            else if (y % 4 == 1)
+            {
+                c = Color.Lerp(c, new Color(0.45f, 0.78f, 0.68f), 0.4f);
+            }
+            if (ox == 0)
+            {
+                c = Shade(c, 0.82f);
+            }
+            return c;
+        }
+
+        /// <summary>A hanging chain: dark iron links down the middle, open and side-on in turn.</summary>
+        private static Color32 Chain(int x, int y)
+        {
+            // Links four pixels long: an open ring (two sides and its ends) then one seen edge-on (a bar).
+            bool open = (y / 4) % 2 == 0;
+            int ly = y % 4;
+            bool link;
+            if (open)
+            {
+                bool side = (x == 6 || x == 9) && (ly == 1 || ly == 2);
+                bool end = (x == 7 || x == 8) && (ly == 0 || ly == 3);
+                link = side || end;
+            }
+            else
+            {
+                link = x == 7 || x == 8;
+            }
+            if (!link)
+            {
+                return Clear;
+            }
+            var c = Shade(new Color(0.34f, 0.36f, 0.4f), 0.85f + H(x, y, 607) * 0.3f);
+            if (x == 6 || (x == 7 && !open))
+            {
+                c = Shade(c, 1.3f);
+            }
+            return c;
+        }
+
+        /// <summary>A thick twisted rope down the middle.</summary>
+        private static Color32 Rope(int x, int y)
+        {
+            if (x < 6 || x > 9)
+            {
+                return Clear;
+            }
+            bool strand = ((x + y) / 2) % 2 == 0;
+            var c = strand ? new Color(0.74f, 0.6f, 0.38f) : new Color(0.58f, 0.45f, 0.27f);
+            return Shade(c, x == 6 || x == 9 ? 0.82f : 1f + H(x, y, 608) * 0.08f);
         }
 
         private static Color32 LanternSide(int x, int y)

@@ -61,6 +61,10 @@ namespace TheShift.World
         /// is meant to be cleared with an ice run-up, longer than a jump from normal ground could reach.
         /// </summary>
         public bool Slide;
+        /// <summary>The way to this waypoint is up a chain or rope: climbed, not walked.</summary>
+        public bool Climb;
+        /// <summary>The way to this waypoint steps off an edge onto something lower: a drop, not a jump.</summary>
+        public bool Drop;
 
         public RouteWaypoint(Vector3 position, bool allowBuild, string label, bool stockUp = false)
         {

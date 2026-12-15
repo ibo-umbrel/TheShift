@@ -10,8 +10,8 @@ The climb is planned as five levels, each starting on the summit of the one befo
 | 1 | Sunset meadows | Built |
 | 2 | The blossom clock tower | Built |
 | 3 | Winterlight village (Christmas) | Built |
-| 4 | The giant archway | Planned, next to build |
-| 5 | The glass garden | Planned |
+| 4 | The giant archway | Built |
+| 5 | The glass garden | Planned, next to build |
 
 The level select popup shows all five; planned levels read "Coming soon" until they are in the level catalog.
 
@@ -120,7 +120,7 @@ references in `reference/concept/levels/003/refs/sources.md`):
 - Not built from the plan yet: a new `Aurora` sky preset, falling snow, chimney smoke, sleigh bells, a sleigh path
   or rope line to the tree (a chute and a garland do that part).
 
-## Level 4: The giant archway
+## Level 4: The giant archway (built)
 
 **Idea.** A huge rock arch standing over a forested valley, with a fantasy town built on its top and houses hanging
 under it on chains. The climb goes up one leg of the arch, along the top, and across the hanging houses.
@@ -136,6 +136,32 @@ under it on chains. The climb goes up one leg of the arch, along the top, and ac
 - **Materials:** red-brown rock, mossy stone, dark wood, green roof tiles, copper, chain, lanterns.
 - **Palette:** terracotta and rust rock, moss green, teal roofs, warm lantern light.
 - **Sky:** new `Highsun` preset: a clear warm afternoon with big clouds.
+
+**As built** (`WorldGenerator.GiantArchway.cs`, concept boards in `reference/concept/levels/004/`, web references in
+`reference/concept/levels/004/refs/sources.md`):
+
+- A plank bridge with lantern posts runs east from the Christmas tree's deck. Two drops lead down from it, onto a
+  red rock pillar and then a grassy spur, into a forested river valley about 130 blocks across: grass over red rock
+  in beds, rolling hills, round-crowned trees and a river two blocks deep in a sandy bed.
+- The stone beast: a giant long-necked creature of mossy stone standing in the river on four legs. Its tail is a
+  ramp up from the west bank to its flat back, where a striped cloth tent stands; its neck rises east to its head.
+  A drop off its flank lands on a rock outcrop on the east bank, with carved steps down to the valley floor.
+- The giant archway: red rock 15 blocks wide spanning 145 blocks north to south, with a round underside 106
+  blocks up at its highest and a flat top 86 blocks above the valley. Four chains climb its south leg's west face
+  between carved ledges and switchback stairs, the last one to a balcony on the top.
+- The town on top: a carved stone street with lantern posts and sixteen small houses with teal tiled roofs.
+- A shaft through the street drops 16 blocks onto the first of four houses hanging under the arch on chains, each
+  5 blocks lower than the last. From the last house's balcony a chain climbs up a second shaft to the street.
+- The summit tower at the street's north end: carved stone with red rock bands, climbed by a 31-block chain up its
+  south face to a crenellated platform with the beacon.
+- Two new movements for the whole game: chains and ropes (`Climbable` blocks) are climbed by holding jump or
+  forward against them, the player slides slowly down them otherwise and holds still with sneak. Drops are marked
+  `Drop` on the route (WorldCheck allows 2 to 16 blocks), chain climbs `Climb` (WorldCheck checks the chain reaches
+  from the leg's bottom to its top).
+- New blocks: arch rock, carved stone, teal tile, chain, rope. Sky: the new `Highsun` preset, starting in the
+  early afternoon (0.1).
+- Not built from the plan yet: ladders (chains do that part), rope walkways between the hanging houses (drops do
+  that part), tree houses in the forest.
 
 ## Level 5: The glass garden
 
@@ -172,5 +198,5 @@ greenhouse with a jungle inside. The summit is the top of the glass dome.
 1. Level 2: web references, concept boards, new blocks (pink plaster, blossom leaves, slate, flowers), the `Blossom`
    sky, the generator, then the tests in the playbook (done).
 2. Level 3: slippery ice movement first, then the level as above (done).
-3. Level 4: ropes, chains and ladders first, then the level.
+3. Level 4: ropes and chains first, then the level (done).
 4. Level 5: moving parts (lifts) first, then the level.

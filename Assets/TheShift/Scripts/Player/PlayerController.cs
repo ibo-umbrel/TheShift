@@ -7,8 +7,8 @@ namespace TheShift.Player
 {
     /// <summary>
     /// First-person movement against the voxel grid: walking, jumping with coyote time and buffering,
-    /// automatic one-block step-ups, careful edge walking while sneaking, swimming, sliding on slippery ice, and camera
-    /// feel.
+    /// automatic one-block step-ups, careful edge walking while sneaking, swimming, sliding on slippery ice, climbing
+    /// chains and ropes, and camera feel.
     /// </summary>
     public sealed class PlayerController : MonoBehaviour
     {
@@ -25,6 +25,8 @@ namespace TheShift.Player
         public bool InWater { get; private set; }
         /// <summary>Standing on slippery ice: slow to speed up, slow to stop, and a faster top speed.</summary>
         public bool OnIce { get; private set; }
+        /// <summary>Touching a chain or rope: forward or jump climbs it, sneak holds on, otherwise a slow slide down.</summary>
+        public bool Climbing { get; private set; }
         public bool MovementEnabled { get; set; }
         public bool LookEnabled { get; set; }
         public float ExtraFov { get; set; }
@@ -165,6 +167,7 @@ namespace TheShift.Player
             }
 
             OnIce = Grounded && !InWater && SlipperyUnder(pos);
+            Climbing = !InWater && TouchesClimbable(pos);
             if (OnIce)
             {
                 speed *= GameConfig.IceSpeedFactor;
@@ -180,6 +183,11 @@ namespace TheShift.Player
                 wish = wish.normalized * horizontal.magnitude;
             }
             horizontal = Vector3.MoveTowards(horizontal, wish, accel * dt);
+            if (Climbing && !Grounded)
+            {
+                // Hugging the chain: pushing forward climbs instead of carrying the player past it.
+                horizontal = Vector3.ClampMagnitude(horizontal, GameConfig.ClimbHorizontalSpeed);
+            }
             Velocity.x = horizontal.x;
             Velocity.z = horizontal.z;
 
@@ -190,6 +198,24 @@ namespace TheShift.Player
             {
                 float target = MovementEnabled && Input.JumpHeld ? 3.2f : -1.6f;
                 Velocity.y = Mathf.MoveTowards(Velocity.y, target, 18f * dt);
+            }
+            else if (Climbing && (!Grounded || move.y > 0.1f || (MovementEnabled && Input.JumpHeld)))
+            {
+                bool up = MovementEnabled && (move.y > 0.1f || Input.JumpHeld);
+                if (up)
+                {
+                    Velocity.y = GameConfig.ClimbSpeed;
+                }
+                else if (sneaking)
+                {
+                    Velocity.y = 0f;
+                }
+                else
+                {
+                    Velocity.y = Mathf.Max(Velocity.y - GameConfig.Gravity * dt, -GameConfig.ClimbSlideSpeed);
+                }
+                _jumpBuffer = 0f;
+                _coyote = 0f;
             }
             else
             {
@@ -302,6 +328,32 @@ namespace TheShift.Player
                     for (int z = z0; z <= z1; z++)
                     {
                         if (_world.IsSolid(x, y, z))
+                        {
+                            return true;
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+
+        /// <summary>True when any cell the body touches (with a little reach) holds a chain or rope.</summary>
+        private bool TouchesClimbable(Vector3 feet)
+        {
+            const float reach = 0.1f;
+            int x0 = Mathf.FloorToInt(feet.x - HalfWidth - reach);
+            int x1 = Mathf.FloorToInt(feet.x + HalfWidth + reach);
+            int y0 = Mathf.FloorToInt(feet.y);
+            int y1 = Mathf.FloorToInt(feet.y + Height - Epsilon);
+            int z0 = Mathf.FloorToInt(feet.z - HalfWidth - reach);
+            int z1 = Mathf.FloorToInt(feet.z + HalfWidth + reach);
+            for (int x = x0; x <= x1; x++)
+            {
+                for (int y = y0; y <= y1; y++)
+                {
+                    for (int z = z0; z <= z1; z++)
+                    {
+                        if (Blocks.IsClimbable(_world.GetBlock(new Vector3Int(x, y, z))))
                         {
                             return true;
                         }

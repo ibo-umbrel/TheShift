@@ -98,6 +98,33 @@ def l3_world(x, z, y):
     return x + ox, z + oz, y + oy
 
 
+L4_ORIGIN = (393, 224, 220)
+
+
+def level4_parts():
+    """Level 4, from WorldGenerator.GiantArchway.cs, in level 4's own block coordinates (add L4_ORIGIN)."""
+    return {
+        "bridge": (37, 70, 62, 41),                  # from x, to x, z, floor
+        "pillar": (75, 63, 36),                      # centre x, z, top
+        "ground": 30,
+        "valley": (140, 120, 66, 92),                # centre x, z, radius x, radius z
+        "river": (124, 132, 36, 204),                # x0, x1, from z, to z
+        "beast": (128, 100, 40, 16, 8, 7, 46),       # centre x, z, y, radius x, y, z, back
+        "head": (158, 100, 60),
+        "tail": (96, 118),
+        "arch": (168, 182, 48, 192, 116, 46, 60, 15),  # x0, x1, z0, z1, top, underside centre y, radius, leg depth
+        "ledges": [42, 52, 63, 74, 85, 96],          # ledge floors A..F up the south leg, chains at x 164
+        "hanging": [(104, 113, 100), (116, 123, 95), (126, 133, 90), (136, 141, 85)],   # z0, z1, roof
+        "tower": (172, 178, 177, 183, 147),          # x0, x1, z0, z1, platform
+        "finish": (175.5, 178.5, 147),
+    }
+
+
+def l4_world(x, z, y):
+    ox, oy, oz = L4_ORIGIN
+    return x + ox, z + oz, y + oy
+
+
 PALETTES = {
     1: {
         "title": "Level 1 · Sunset meadows",
@@ -125,6 +152,15 @@ PALETTES = {
                    ("Star gold", (1.0, 0.82, 0.36))],
         "preset": "Frost",
         "sky": [("zenith", "#273F80"), ("horizon", "#8FB3D1"), ("low", "#5C7BA0"), ("sun", "#C9D6E8"), ("night", "#020812")],
+    },
+    4: {
+        "title": "Level 4 · The giant archway",
+        "blocks": [("Arch rock", (0.66, 0.32, 0.22)), ("Carved stone", (0.78, 0.72, 0.6)), ("Teal tile", (0.2, 0.55, 0.55)),
+                   ("Moss stone", (0.4, 0.48, 0.32)), ("Grass", (0.36, 0.5, 0.2)), ("Leaves", (0.3, 0.48, 0.2)),
+                   ("Timber", (0.36, 0.23, 0.15)), ("Chain", (0.36, 0.38, 0.42)), ("Rope", (0.7, 0.58, 0.38)),
+                   ("Water", (0.2, 0.42, 0.7))],
+        "preset": "Highsun",
+        "sky": [("zenith", "#2F6FC4"), ("horizon", "#CFE2F0"), ("low", "#E8D9B8"), ("sun", "#FFF4DC"), ("night", "#060A1E")],
     },
 }
 
@@ -315,12 +351,12 @@ def silhouette_board(level, out):
     o = bpy.context.object
     o.scale = (156, 76, 1)
     o.data.materials.append(sky)
-    scale = 0.29
-    # Shift so the drawing fits: x from about 20 to 470 world units maps across the board, y from about 60 to 290.
+    scale = 0.2
+    # Shift so the drawing fits: x from about -15 to 635 world units maps across the board, y from about 60 to 375.
     def px(x):
-        return (x - 245) * scale
+        return (x - 310) * scale
     def py(y):
-        return (y - 173) * scale - 1
+        return (y - 60) * scale - 34
 
     def draw_l1(mat, z):
         for name, x, zz, top, r, depth in level1_islands():
@@ -390,8 +426,39 @@ def silhouette_board(level, out):
         star = [(tx + math.sin(i * math.pi / 5) * (6 if i % 2 == 0 else 2.6), deck + 14 + math.cos(i * math.pi / 5) * (6 if i % 2 == 0 else 2.6)) for i in range(10)]
         poly([(*w(x, y), z) for x, y in star], mat)
 
+    def draw_l4(mat, z):
+        parts = level4_parts()
+        def w(x, y):
+            wx, _, wy = l4_world(x, 0, y)
+            return px(wx), py(wy)
+        def quad(x0, x1, y0, y1):
+            a, b = w(x0, y0), w(x1, y1)
+            poly([(a[0], a[1], z), (b[0], a[1], z), (b[0], b[1], z), (a[0], b[1], z)], mat)
+        g = parts["ground"]
+        x0, x1, _, floor = parts["bridge"]
+        quad(x0, x1, floor - 1, floor + 1)
+        px_, _, ptop = parts["pillar"]
+        poly([(*w(px_ - 4, ptop), z), (*w(px_ + 4, ptop), z), (*w(px_, ptop - 20), z)], mat)
+        cx, _, rx, _ = parts["valley"]
+        poly([(*w(cx - rx, g), z), (*w(cx + rx, g), z), (*w(cx + rx * 0.6, g - 18), z), (*w(cx, g - 30), z), (*w(cx - rx * 0.6, g - 18), z)], mat)
+        bx, _, by, brx, bry, _, back = parts["beast"]
+        poly([(*w(bx + math.cos(a) * brx, by + max(-bry, min(back - by, math.sin(a) * bry))), z) for a in (i * math.pi / 12 for i in range(24))], mat)
+        for lx in (118, 138):
+            quad(lx - 2, lx + 2, g - 3, by)
+        hx, _, hy = parts["head"]
+        poly([(*w(bx + 12, by), z), (*w(hx - 2, hy - 4), z), (*w(hx + 6, hy + 2), z), (*w(hx + 4, hy + 4), z), (*w(bx + 14, by + 6), z)], mat)
+        t0, t1 = parts["tail"]
+        poly([(*w(t0, g), z), (*w(t1, back), z), (*w(t1, back - 6), z)], mat)
+        # The arch from the south shows only its south leg face; from here (looking north) it is a tall block with
+        # the summit tower on top, so draw its outline across x and the tower.
+        a0, a1, _, _, top, _, _, _ = parts["arch"]
+        quad(a0, a1 + 1, g - 16, top + 1)
+        t0, t1, _, _, platform = parts["tower"]
+        quad(t0, t1 + 1, top, platform + 1)
+        quad(t0 - 1, t1 + 2, platform, platform + 2)
+
     # Add a draw_lN for each new level, drawn from the same numbers as its generator.
-    drawers = {1: draw_l1, 2: draw_l2, 3: draw_l3}
+    drawers = {1: draw_l1, 2: draw_l2, 3: draw_l3, 4: draw_l4}
     for earlier in range(1, level):
         drawers[earlier](grey, 0.0)
     drawers[level](black, 0.1)
@@ -520,6 +587,60 @@ def maneuver_board(level, out):
         text(f"Christmas tree  garland 65 to {deck - 1}", *q(tx, tz - radius - 6), 1, 1.6, cream)
         text("Pale blue: slides on ice (run-up jumps over the water in dark blue).  Blue: jumps.  Grey: walks.", 0, -34, 1, 2.0, cream)
         text("Orange: stairs climbed on foot (scaffold, garland).  No building needed.", 0, -38, 1, 2.0, cream)
+    elif level == 4:
+        parts = level4_parts()
+        drop = material("Drop", (1.0, 0.45, 0.55), flat=True)
+        climb = material("Climb", (0.55, 1.0, 0.6), flat=True)
+        river = material("River", (0.2, 0.42, 0.7), flat=True)
+        rock = material("Arch rock", (0.66, 0.32, 0.22), flat=True)
+        s = 0.3
+        def q(x, z):
+            return (x - 110) * s, (z - 120) * s - 2
+        vx, vz, vrx, vrz = parts["valley"]
+        bpy.ops.mesh.primitive_circle_add(vertices=40, radius=1, fill_type="NGON", location=(*q(vx, vz), 0))
+        bpy.context.object.scale = (vrx * s, vrz * s, 1)
+        bpy.context.object.data.materials.append(island)
+        r0, r1, rz0, rz1 = parts["river"]
+        line(q((r0 + r1) / 2, rz0), q((r0 + r1) / 2, rz1), river, (r1 - r0) * s)
+        text("River valley  ground 30", *q(vx - 40, vz + 70), 1, 1.6, cream)
+        bx0, bx1, bz, floor = parts["bridge"]
+        line(q(bx0, bz + 1), q(bx1, bz + 1), walk, 0.9)
+        text("Bridge from level 3's tree  floor 41", *q(bx0 + 10, bz + 8), 1, 1.6, cream)
+        pxx, pz, ptop = parts["pillar"]
+        disc(*q(pxx, pz), 3 * s, island)
+        line(q(bx1, bz + 1), q(pxx, pz), drop, 0.8)
+        line(q(pxx, pz), q(86, 63), drop, 0.8)
+        text("Two drops  41 > 36 > 30", *q(pxx - 8, pz - 10), 1, 1.6, cream)
+        bx, bzz, _, brx, _, brz, back = parts["beast"]
+        bpy.ops.mesh.primitive_circle_add(vertices=24, radius=1, fill_type="NGON", location=(*q(bx, bzz), 0.03))
+        bpy.context.object.scale = (brx * s, brz * s, 1)
+        bpy.context.object.data.materials.append(build)
+        t0, t1 = parts["tail"]
+        route = [q(86, 63), q(96.5, 63.5), q(96.5, 100.5), q(t1 + 1.5, 100.5), q(136.5, 97.5)]
+        for a, b in zip(route, route[1:]):
+            line(a, b, walk, 0.7)
+        line(q(136.5, 97.5), q(142.5, 93.5), drop, 0.8)
+        text(f"Stone beast  tail ramp up to its back {back}", *q(bx, bzz + 14), 1, 1.6, cream)
+        line(q(142.5, 93.5), q(156.5, 93.5), walk, 0.7)
+        line(q(156.5, 93.5), q(164.5, 49.5), walk, 0.7)
+        a0, a1, az0, az1, top, _, _, leg = parts["arch"]
+        bpy.ops.mesh.primitive_plane_add(size=1, location=(*q((a0 + a1 + 1) / 2, (az0 + az1) / 2), 0.01))
+        bpy.context.object.scale = ((a1 - a0 + 1) * s, (az1 - az0) * s, 1)
+        bpy.context.object.data.materials.append(rock)
+        disc(*q(164.5, 55), 1.4, climb)
+        text(f"South leg  4 chains, ledges 42 to {top}", *q(a0 - 50, az0 - 2), 1, 1.6, cream)
+        line(q(166.5, 60.5), q(175.5, 106.5), walk, 0.7)
+        for i, (z0, z1, roof) in enumerate(parts["hanging"]):
+            bpy.ops.mesh.primitive_circle_add(vertices=24, radius=1.0, fill_type="NGON", location=(*q(175.5, (z0 + z1) / 2), 0.1))
+            bpy.context.object.data.materials.append(drop)
+        text("Hanging houses  drops 116 > 100 > 95 > 90 > 85", *q(a1 + 34, 122), 1, 1.6, cream)
+        line(q(175.5, 146.5), q(175.5, 176.5), walk, 0.7)
+        for cz, r in ((143.5, 1.0), (176.5, 1.4)):
+            bpy.ops.mesh.primitive_circle_add(vertices=24, radius=r, fill_type="NGON", location=(*q(175.5, cz), 0.1))
+            bpy.context.object.data.materials.append(climb)
+        text(f"Summit tower  chain {top} to {parts['tower'][4]}", *q(a1 + 30, 180), 1, 1.6, cream)
+        text("Pink: drops (5 to 16 blocks).  Green: chains climbed by holding jump.  Grey: walks.", 0, -34, 1, 2.0, cream)
+        text("Orange: the beast's back.  Red: the arch, its town on top.  No building and no jumps needed.", 0, -38, 1, 2.0, cream)
     render(scene, out)
 
 
@@ -746,6 +867,126 @@ def l3_landmark(out):
     render(scene, out)
 
 
+# ---------------------------------------------------------------- level 4 renders
+
+def build_giant_archway():
+    """Blocky stand-ins for level 4's valley, beast, arch, town, hanging houses and tower, in level 4's coordinates."""
+    parts = level4_parts()
+    blocks = dict(PALETTES[4]["blocks"])
+    rock = material("Arch rock", blocks["Arch rock"])
+    carved = material("Carved stone", blocks["Carved stone"])
+    teal = material("Teal tile", blocks["Teal tile"])
+    moss = material("Moss stone", blocks["Moss stone"])
+    grass = material("Grass", blocks["Grass"])
+    leaves = material("Leaves", blocks["Leaves"])
+    timber = material("Timber", blocks["Timber"])
+    chain = material("Chain", blocks["Chain"])
+    water = material("Water", blocks["Water"], roughness=0.1)
+    stone = material("Stone", (0.5, 0.5, 0.52))
+    red = material("Red cloth", (0.76, 0.1, 0.12))
+    g = parts["ground"]
+    vx, vz, vrx, vrz = parts["valley"]
+    bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=1, depth=2, location=to_blender(vx, vz, g))
+    bpy.context.object.scale = (vrx, vrz, 1)
+    bpy.context.object.data.materials.append(grass)
+    bpy.ops.mesh.primitive_cone_add(vertices=48, radius1=1, radius2=0.3, depth=28, location=to_blender(vx, vz, g - 15))
+    bpy.context.object.scale = (vrx, vrz, 1)
+    bpy.context.object.rotation_euler = (math.pi, 0, 0)
+    bpy.context.object.data.materials.append(rock)
+    r0, r1, rz0, rz1 = parts["river"]
+    box(r0, r1 + 1, rz0, rz1, g, g + 1.05, water)
+    x0, x1, bz, floor = parts["bridge"]
+    box(x0, x1 + 1, bz, bz + 2, floor - 1, floor, timber)
+    pxx, pz, ptop = parts["pillar"]
+    box(pxx - 3, pxx + 3, pz - 3, pz + 3, ptop - 20, ptop, rock)
+    box(79, 93, 58, 68, g - 16, g + 0.6, rock)
+    bx, bzz, by, brx, bry, brz, back = parts["beast"]
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=1, location=to_blender(bx, bzz, by))
+    bpy.context.object.scale = (brx, brz, bry)
+    bpy.context.object.data.materials.append(stone)
+    box(bx - 10, bx + 10, bzz - 4, bzz + 4, back - 1, back, moss)
+    for lx, lz in ((118, 95), (118, 105), (138, 95), (138, 105)):
+        cylinder(lx, lz, by, 2.2, by - g + 3, stone, verts=10)
+    t0, t1 = parts["tail"]
+    for i in range(10):
+        xa = t0 + (t1 - t0) * i / 10
+        box(xa, xa + 2.3, 99, 102, g, g + (back - g) * (i + 1) / 10, moss)
+    hx, hz, hy = parts["head"]
+    for i in range(12):
+        t = i / 11
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=3.2 - t * 0.6, location=to_blender(bx + 14 + (hx - bx - 14) * t, bzz, by + 3 + (hy - by - 3) * t + math.sin(t * math.pi) * 3))
+        bpy.context.object.data.materials.append(stone)
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=4.2, location=to_blender(hx, hz, hy))
+    bpy.context.object.data.materials.append(moss)
+    box(126, 132, 99, 104, back, back + 3, red)
+    a0, a1, az0, az1, top, uy, ur, leg = parts["arch"]
+    steps = 36
+    for i in range(steps):
+        za = az0 + (az1 - az0) * i / steps
+        zb = az0 + (az1 - az0) * (i + 1) / steps
+        zm = (za + zb) / 2
+        if zm < az0 + leg or zm > az1 - leg:
+            bottom = g - 16
+        else:
+            d = zm - (az0 + az1) / 2
+            bottom = uy + math.sqrt(max(0.0, ur * ur - d * d))
+        box(a0, a1 + 1, za, zb, bottom, top, rock)
+    box(a0, a1 + 1, az0, az1, top, top + 0.6, moss)
+    box(a0 - 0.2, a1 + 1.2, az0, az1, top - 2, top - 0.2, carved)
+    for i, z0 in enumerate((66, 75, 84, 93, 118, 127, 152, 161)):
+        for hx0, hx1 in ((a0, 172), (179, a1 + 1)):
+            box(hx0, hx1, z0, z0 + 7, top, top + 5, carved if i % 2 else timber)
+            bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=1, radius2=0, depth=1, location=to_blender((hx0 + hx1) / 2, z0 + 3.5, top + 7))
+            o = bpy.context.object
+            o.rotation_euler = (0, 0, math.pi / 4)
+            o.scale = ((hx1 - hx0 + 1) * 0.72, 8 * 0.72, 4)
+            o.data.materials.append(teal)
+    for y in parts["ledges"]:
+        box(165, 168, az0, az0 + 15, y - 0.5, y, carved)
+    box(164, 165, 62, 63, g, top, chain)
+    for z0, z1, roof in parts["hanging"]:
+        box(171, 180, z0, z1 + 1, roof - 6, roof - 1, timber)
+        box(170.6, 180.4, z0 - 0.4, z1 + 1.4, roof - 1, roof, teal)
+        for x in (171, 179):
+            for z in (z0, z1):
+                d = z + 0.5 - (az0 + az1) / 2
+                box(x, x + 1, z, z + 1, roof, uy + math.sqrt(max(0.0, ur * ur - d * d)), chain)
+    t0x, t1x, tz0, tz1, platform = parts["tower"]
+    box(t0x, t1x + 1, tz0, tz1 + 1, top, platform, carved)
+    box(t0x - 1, t1x + 2, tz0, tz1 + 3, platform, platform + 1, carved)
+    box(174, 177, 181, 184, platform + 1, platform + 2, material("Beacon", (1.0, 0.85, 0.4), emission=3.0))
+    for i in range(70):
+        b = i * 2.39996
+        d = 20 + (i * 53 % 50)
+        x, z = vx + math.cos(b) * d * 0.9, vz + math.sin(b) * d * 1.3
+        if abs(x - 128) < 12 or (88 < x < 164 and 82 < z < 118) or (a0 - 8 < x < a1 + 8) or ((x - vx) / vrx) ** 2 + ((z - vz) / vrz) ** 2 > 0.85:
+            continue
+        h = 6 + i % 5
+        cylinder(x, z, g + h, 0.6, h, timber, verts=6)
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=3.2 + h * 0.2, location=to_blender(x, z, g + h + 1))
+        bpy.context.object.data.materials.append(leaves)
+
+
+def highsun_scene():
+    scene = reset()
+    sky_gradient(scene, [hex_rgb(h) for h in ("#E8D9B8", "#CFE2F0", "#5A8FD6", "#2F6FC4")])
+    sun(scene, (math.radians(40), 0, math.radians(-35)), energy=4.0, colour=(1.0, 0.95, 0.85))
+    build_giant_archway()
+    return scene
+
+
+def l4_overview(out):
+    scene = highsun_scene()
+    camera(scene, to_blender(30, 20, 120), to_blender(150, 120, 70), lens=24)
+    render(scene, out)
+
+
+def l4_landmark(out):
+    scene = highsun_scene()
+    camera(scene, to_blender(120, 150, 70), to_blender(175, 120, 96), lens=28)
+    render(scene, out)
+
+
 def convert(source_name, out):
     src = os.path.join(OLD_CONCEPTS, source_name)
     if not os.path.exists(src):
@@ -775,6 +1016,9 @@ def make(level):
     if level == 3:
         l3_overview(name(1, "overview"))
         l3_landmark(name(5, "landmark"))
+    if level == 4:
+        l4_overview(name(1, "overview"))
+        l4_landmark(name(5, "landmark"))
     silhouette_board(level, name(2, "silhouette"))
     palette_board(level, name(3, "palette"))
     maneuver_board(level, name(4, "maneuvers"))

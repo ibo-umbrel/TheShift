@@ -4,7 +4,7 @@ All notable changes to The Shift. The newest version is at the top.
 
 ## Unreleased
 
-**New: levels 2 and 3, the blossom clock tower and Winterlight village, and a level select**
+**New: levels 2 to 4, the blossom clock tower, Winterlight village and the giant archway, and a level select**
 
 - **Level 2, the blossom clock tower.** From level 1's summit an arched bridge and three petal stones lead onto a
   wide floating valley of cherry blossom trees and flower meadows, with a stream that pours off its edge and the
@@ -20,6 +20,13 @@ All notable changes to The Shift. The newest version is at the top.
   (lake ice, spruce, timber, red and green cloth, string lights, gift boxes, candy canes, baubles, star gold).
 - **Ice.** Lake ice is slippery: you speed up and slow down slowly on it and run a third faster, and a jump keeps
   that speed, so a run-up on the ice jumps further. Letting go of sprint in mid-air no longer slows a jump down.
+- **Level 4, the giant archway.** From the Christmas tree's deck a bridge and two drops lead down into a sunny
+  forested river valley. Walk up the tail of a giant stone beast standing in the river and along its back, drop to
+  the far bank, climb the chains up the south leg of a huge red rock arch to the town of teal roofs on its top, drop
+  down a shaft onto the houses hanging under the arch and from roof to roof, climb back up and up the summit tower
+  to the beacon. New blocks (arch rock, carved stone, teal tiles, chains, rope) and a new clear afternoon sky.
+- **Chains and ropes.** Hold jump (or walk into them) to climb chains and ropes; let go to slide slowly down, and
+  hold sneak to stay put.
 
 - **Level select.** "Begin the climb" now opens a popup with the five planned levels. Levels you have reached can be
   started; later levels show as locked, and levels not built yet as "Coming soon". The highest level reached is

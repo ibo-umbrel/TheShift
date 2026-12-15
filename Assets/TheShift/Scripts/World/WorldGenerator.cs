@@ -57,6 +57,9 @@ namespace TheShift.World
                 case "WinterlightVillage":
                     steps = GenerateWinterlightVillage();
                     break;
+                case "GiantArchway":
+                    steps = GenerateGiantArchway();
+                    break;
                 case "ProvingGround":
                     steps = GenerateProvingGround();
                     break;

@@ -30,6 +30,10 @@ namespace TheShift.EditorTools
         private const float MaxSlideFlatGap = MaxFlatGap * GameConfig.IceSpeedFactor;
         private const float MaxSlideRiseGap = MaxRiseGap * GameConfig.IceSpeedFactor;
         private const float MaxSlideDropGap = MaxDropGap * GameConfig.IceSpeedFactor;
+        // A drop leg steps off an edge onto something lower: at least a couple of blocks down, at most this far (no
+        // further than a careful player would step off), and no wider than a dropping jump.
+        private const float MinDropHeight = 2f;
+        private const float MaxDropHeight = 16f;
 
         private sealed class Generated
         {
@@ -276,6 +280,8 @@ namespace TheShift.EditorTools
             int jumps = 0;
             int builds = 0;
             int slides = 0;
+            int climbs = 0;
+            int drops = 0;
             float hardest = 0f;
             var lines = new StringBuilder();
             for (int i = 1; i < route.Count; i++)
@@ -300,6 +306,26 @@ namespace TheShift.EditorTools
                 {
                     slides++;
                 }
+                if (b.Climb)
+                {
+                    climbs++;
+                    CheckClimb(loaded, a, b, i, report, lines);
+                }
+                if (b.Drop)
+                {
+                    drops++;
+                    float height = a.Position.y - b.Position.y;
+                    float dropGap = AirGap(loaded, a.Position, b.Position);
+                    lines.AppendLine($"      drop to {i} '{b.Label}': {height:F0} blocks down, gap {dropGap:F1} m (limits {MinDropHeight:F0} to {MaxDropHeight:F0} down, {MaxDropGap:F1} m)");
+                    if (height < MinDropHeight || height > MaxDropHeight)
+                    {
+                        Fail(report, $"drop to stop {i} '{b.Label}' is {height:F1} blocks down, outside {MinDropHeight}..{MaxDropHeight}");
+                    }
+                    if (dropGap > MaxDropGap)
+                    {
+                        Fail(report, $"drop to stop {i} '{b.Label}' has a {dropGap:F1} m gap, over the {MaxDropGap:F1} m limit");
+                    }
+                }
                 if (!b.Jump)
                 {
                     continue;
@@ -321,8 +347,65 @@ namespace TheShift.EditorTools
                     Fail(report, $"jump to stop {i} '{b.Label}' has a {gap:F1} m gap, over the {limit:F1} m limit");
                 }
             }
-            report.AppendLine($"   route: {route.Count - 1} legs, {jumps} jumps, {builds} legs that allow building, {slides} legs on ice; hardest jump at {hardest * 100f:F0}% of its limit");
+            report.AppendLine($"   route: {route.Count - 1} legs, {jumps} jumps, {builds} legs that allow building, {slides} legs on ice, {climbs} climbs, {drops} drops; hardest jump at {hardest * 100f:F0}% of its limit");
             report.Append(lines);
+        }
+
+        /// <summary>
+        /// A climb leg needs a chain or rope within reach of the line between its stops that runs from about the lower
+        /// stop's feet to about the upper stop's floor.
+        /// </summary>
+        private static void CheckClimb(List<Generated> loaded, RouteWaypoint a, RouteWaypoint b, int index, StringBuilder report, StringBuilder lines)
+        {
+            const float reach = 1.6f;
+            Vector3 from = a.Position;
+            Vector3 to = b.Position;
+            int minX = Mathf.FloorToInt(Mathf.Min(from.x, to.x) - reach);
+            int maxX = Mathf.FloorToInt(Mathf.Max(from.x, to.x) + reach);
+            int minZ = Mathf.FloorToInt(Mathf.Min(from.z, to.z) - reach);
+            int maxZ = Mathf.FloorToInt(Mathf.Max(from.z, to.z) + reach);
+            int lowY = Mathf.FloorToInt(Mathf.Min(from.y, to.y)) - 2;
+            int highY = Mathf.FloorToInt(Mathf.Max(from.y, to.y)) + 1;
+            int bottom = int.MaxValue;
+            int top = int.MinValue;
+            Vector2 flatFrom = new Vector2(from.x, from.z);
+            Vector2 flatTo = new Vector2(to.x, to.z);
+            for (int x = minX; x <= maxX; x++)
+            {
+                for (int z = minZ; z <= maxZ; z++)
+                {
+                    if (SegmentDistance(new Vector2(x + 0.5f, z + 0.5f), flatFrom, flatTo) > reach)
+                    {
+                        continue;
+                    }
+                    for (int y = lowY; y <= highY; y++)
+                    {
+                        if (Blocks.IsClimbable(BlockIn(loaded, x, y, z)))
+                        {
+                            bottom = Mathf.Min(bottom, y);
+                            top = Mathf.Max(top, y);
+                        }
+                    }
+                }
+            }
+            float rise = to.y - from.y;
+            if (bottom == int.MaxValue)
+            {
+                Fail(report, $"climb to stop {index} '{b.Label}' has no chain or rope within {reach} m of the way");
+                return;
+            }
+            lines.AppendLine($"      climb to {index} '{b.Label}': {rise:F0} blocks up a chain or rope from y={bottom} to y={top}");
+            if (bottom > Mathf.FloorToInt(from.y) + 1 || top < Mathf.FloorToInt(to.y) - 2)
+            {
+                Fail(report, $"climb to stop {index} '{b.Label}' needs a chain from y={Mathf.FloorToInt(from.y) + 1} to y={Mathf.FloorToInt(to.y) - 2}, but it runs {bottom}..{top}");
+            }
+        }
+
+        private static float SegmentDistance(Vector2 p, Vector2 a, Vector2 b)
+        {
+            Vector2 ab = b - a;
+            float t = ab.sqrMagnitude > 0f ? Mathf.Clamp01(Vector2.Dot(p - a, ab) / ab.sqrMagnitude) : 0f;
+            return Vector2.Distance(p, a + ab * t);
         }
 
         /// <summary>The longest stretch along the straight line between two stops with nothing to stand on.</summary>
@@ -464,8 +547,8 @@ namespace TheShift.EditorTools
             public float Verticality;
             public float MeanIslandRadius;
             public Color Palette;
-            /// <summary>Legs that are jumps, legs that are built across and legs slid on ice: what the climb asks for.</summary>
-            public float[] Maneuvers = new float[3];
+            /// <summary>Legs that are jumps, built across, slid on ice, climbed up chains and dropped: what the climb asks for.</summary>
+            public float[] Maneuvers = new float[5];
         }
 
         private static Signature Describe(Generated level)
@@ -529,7 +612,15 @@ namespace TheShift.EditorTools
             sig.Palette = weight > 0f ? sum / weight : Color.black;
             foreach (var wp in level.Layout.Route)
             {
-                if (wp.Slide)
+                if (wp.Climb)
+                {
+                    sig.Maneuvers[3]++;
+                }
+                else if (wp.Drop)
+                {
+                    sig.Maneuvers[4]++;
+                }
+                else if (wp.Slide)
                 {
                     sig.Maneuvers[2]++;
                 }

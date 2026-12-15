@@ -47,6 +47,22 @@
       "dayLengthSeconds": 900,
       "startTimeOfDay": 0.42,
       "challenge": "Slide: run on the lake ice to jump the open water, hop the snowy roofs, ride the ice chute and follow the garland up the Christmas tree."
+    },
+    {
+      "number": 4,
+      "name": "The giant archway",
+      "subtitle": "Down into the valley, over the stone beast and up the great arch",
+      "generator": "GiantArchway",
+      "conceptFolder": "reference/concept/levels/004",
+      "regionSize": { "x": 224, "y": 192, "z": 224 },
+      "chunkSize": 32,
+      "start": { "x": 24.5, "y": 41.02, "z": 64.5 },
+      "summit": { "x": 175.0, "y": 149.0, "z": 182.0 },
+      "finish": { "x": 175.5, "y": 148.02, "z": 178.5 },
+      "sky": "Highsun",
+      "dayLengthSeconds": 720,
+      "startTimeOfDay": 0.1,
+      "challenge": "Drop and climb: drop from the bridge into the valley, walk the stone beast's back, climb the chains up the arch's leg, drop from roof to roof of the hanging houses and climb the summit tower."
     }
   ]
 }

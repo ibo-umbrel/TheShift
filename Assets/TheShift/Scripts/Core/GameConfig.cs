@@ -37,6 +37,11 @@ namespace TheShift
         public const float IceAcceleration = 6f;
         /// <summary>Top speed on slippery ice, as a multiple of the normal speed: a run-up on ice jumps further.</summary>
         public const float IceSpeedFactor = 1.35f;
+        /// <summary>Climbing a chain or rope: speed up it (holding forward or jump), and the slow slide down it otherwise.</summary>
+        public const float ClimbSpeed = 3.2f;
+        public const float ClimbSlideSpeed = 1.6f;
+        /// <summary>Most a climber moves sideways, so pushing forward keeps them on a free-hanging rope.</summary>
+        public const float ClimbHorizontalSpeed = 1.2f;
         public const float CoyoteTime = 0.12f;
         public const float JumpBufferTime = 0.14f;
         public const float MouseSensitivity = 0.11f;

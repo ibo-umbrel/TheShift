@@ -60,6 +60,12 @@ namespace TheShift.World
         CandyCane,
         Bauble,
         StarGold,
+        // Level 4, the giant archway: red rock and carved stone, teal roof tiles, and chains and ropes to climb.
+        ArchRock,
+        CarvedStone,
+        TealTile,
+        Chain,
+        Rope,
         Count
     }
 
@@ -144,6 +150,11 @@ namespace TheShift.World
         CandyCane,
         Bauble,
         StarGold,
+        ArchRock,
+        CarvedStone,
+        TealTile,
+        Chain,
+        Rope,
         Count
     }
 
@@ -165,6 +176,8 @@ namespace TheShift.World
         public Color ParticleColor;
         /// <summary>Slippery ground: the player slides on it and keeps a faster run-up (see GameConfig.IceAcceleration).</summary>
         public bool Slippery;
+        /// <summary>Climbable: a chain or rope the player climbs while touching it (see PlayerController).</summary>
+        public bool Climbable;
     }
 
     public static class Blocks
@@ -184,6 +197,11 @@ namespace TheShift.World
         public static bool IsSolid(BlockType type)
         {
             return Defs[(int)type].Solid;
+        }
+
+        public static bool IsClimbable(BlockType type)
+        {
+            return Defs[(int)type].Climbable;
         }
 
         public static bool IsSlippery(BlockType type)
@@ -310,6 +328,20 @@ namespace TheShift.World
             defs[(int)BlockType.Bauble] = Cube("Bauble", TexLayer.Bauble, 0.4f, SoundMaterial.Glass, new Color(0.9f, 0.2f, 0.25f), false);
             defs[(int)BlockType.StarGold] = Cube("Star gold", TexLayer.StarGold, 1.2f, SoundMaterial.Stone, new Color(1f, 0.85f, 0.4f), false);
             defs[(int)BlockType.StarGold].Emission = new Color(1f, 0.82f, 0.4f);
+
+            // The giant archway: terracotta rock, carved stone for its stairs and town, teal roofs, chains and ropes.
+            defs[(int)BlockType.ArchRock] = Cube("Arch rock", TexLayer.ArchRock, 1.6f, SoundMaterial.Stone, new Color(0.66f, 0.36f, 0.24f), true);
+            defs[(int)BlockType.CarvedStone] = Cube("Carved stone", TexLayer.CarvedStone, 1.5f, SoundMaterial.Stone, new Color(0.8f, 0.62f, 0.46f), false);
+            defs[(int)BlockType.TealTile] = Cube("Teal tile", TexLayer.TealTile, 1.0f, SoundMaterial.Stone, new Color(0.2f, 0.55f, 0.52f), false);
+            defs[(int)BlockType.Chain] = Plant("Chain", TexLayer.Chain, new Color(0.35f, 0.37f, 0.4f));
+            defs[(int)BlockType.Chain].Climbable = true;
+            defs[(int)BlockType.Chain].Sound = SoundMaterial.Stone;
+            defs[(int)BlockType.Chain].Hardness = 0.8f;
+            defs[(int)BlockType.Chain].Drop = BlockType.Chain;
+            defs[(int)BlockType.Rope] = Plant("Rope", TexLayer.Rope, new Color(0.7f, 0.58f, 0.38f));
+            defs[(int)BlockType.Rope].Climbable = true;
+            defs[(int)BlockType.Rope].Hardness = 0.3f;
+            defs[(int)BlockType.Rope].Drop = BlockType.Rope;
 
             // Cubes drop themselves unless they say otherwise (grass drops soil).
             for (int i = 1; i < defs.Length; i++)

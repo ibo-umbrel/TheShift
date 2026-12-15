@@ -383,7 +383,18 @@ namespace TheShift.Testing
         {
             Vector3 home = _p.Position;
             float homeYaw = _p.Yaw;
-            if (!FindEdgeColumn(home, out Vector3Int block, out Vector3Int outward))
+            bool found = FindEdgeColumn(home, out Vector3Int block, out Vector3Int outward);
+            // Round a start on the previous level's land there may be no edge over open air: use the first route stop
+            // that has one.
+            foreach (var wp in _world.Layout.Route)
+            {
+                if (found)
+                {
+                    break;
+                }
+                found = FindEdgeColumn(wp.Position, out block, out outward);
+            }
+            if (!found)
             {
                 Note("high drop: found no island edge to test on");
                 done(false);
@@ -667,6 +678,37 @@ namespace TheShift.Testing
         }
 
         /// <summary>True when nothing solid lies below the cell, within a little more than a level's height.</summary>
+        /// <summary>The middle of the climbable column nearest the body, at the body's height, or the position itself.</summary>
+        private Vector3 NearestClimbableCentre(Vector3 pos)
+        {
+            Vector3 best = pos;
+            float bestDistance = float.MaxValue;
+            int fx = Mathf.FloorToInt(pos.x);
+            int fz = Mathf.FloorToInt(pos.z);
+            int fy = Mathf.FloorToInt(pos.y);
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                for (int dz = -1; dz <= 1; dz++)
+                {
+                    for (int dy = 0; dy <= 1; dy++)
+                    {
+                        if (!Blocks.IsClimbable(_world.GetBlock(new Vector3Int(fx + dx, fy + dy, fz + dz))))
+                        {
+                            continue;
+                        }
+                        Vector3 centre = new Vector3(fx + dx + 0.5f, pos.y, fz + dz + 0.5f);
+                        float distance = (centre - pos).sqrMagnitude;
+                        if (distance < bestDistance)
+                        {
+                            bestDistance = distance;
+                            best = centre;
+                        }
+                    }
+                }
+            }
+            return best;
+        }
+
         private bool OpenAirBelow(int x, int y, int z)
         {
             for (int k = 1; k <= OpenAirDepth; k++)
@@ -730,6 +772,7 @@ namespace TheShift.Testing
                 if (horizontal < 0.7f && Mathf.Abs(to.y) < 1.7f)
                 {
                     _in.Move = Vector2.zero;
+                    _in.JumpHeld = false;
                     yield break;
                 }
 
@@ -769,6 +812,29 @@ namespace TheShift.Testing
                     continue;
                 }
 
+                // On a chain or rope below the top: hold jump to climb straight up, keeping to the chain's middle so
+                // the head does not catch on a ledge beside it.
+                if (wp.Climb && _p.Climbing && to.y > 0.3f)
+                {
+                    Vector3 toChain = NearestClimbableCentre(pos) - pos;
+                    toChain.y = 0f;
+                    if (toChain.magnitude > 0.15f)
+                    {
+                        SetLook(Mathf.Atan2(toChain.x, toChain.z) * Mathf.Rad2Deg, -12f);
+                        _in.Move = new Vector2(0, 0.5f);
+                    }
+                    else
+                    {
+                        _in.Move = Vector2.zero;
+                    }
+                    _in.Sneak = false;
+                    _in.Sprint = false;
+                    _in.JumpHeld = true;
+                    yield return null;
+                    continue;
+                }
+                _in.JumpHeld = false;
+
                 float heading = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg;
                 Vector3 dir = new Vector3(to.x, 0, to.z).normalized;
                 int feetY = Mathf.FloorToInt(pos.y + 0.05f);
@@ -780,7 +846,7 @@ namespace TheShift.Testing
                 bool wallHigh = _world.IsSolid(ax, feetY + 1, az);
                 bool needUp = to.y > 1.2f;
 
-                if (_p.Grounded && wallLow && wallHigh)
+                if (_p.Grounded && wallLow && wallHigh && !wp.Climb)
                 {
                     if (needUp && wp.AllowBuild && _inter.Inventory.CountAll() > 0)
                     {
@@ -810,7 +876,7 @@ namespace TheShift.Testing
                 }
 
                 bool smallDropAhead = false;
-                if (_p.Grounded && !groundAhead && !wallLow && horizontal > 0.9f && !wp.Jump)
+                if (_p.Grounded && !groundAhead && !wallLow && horizontal > 0.9f && !wp.Jump && !wp.Drop && !wp.Climb)
                 {
                     int drop = 0;
                     for (int k = 2; k <= 4; k++)
@@ -850,7 +916,8 @@ namespace TheShift.Testing
                 // Like a careful player, sneak along narrow ground so a misstep never walks off the side; but run up
                 // to a jump, since sneaking stops at the edge and a sneaking jump falls short.
                 // On ice, run flat out and never sneak: the slide needs the speed, and sneaking stops it at the gap.
-                _in.Sneak = NearEdge(pos) && !smallDropAhead && !wp.Jump && !wp.Slide;
+                // A drop leg steps off on purpose, and a climb hugs the chain, so neither sneaks.
+                _in.Sneak = NearEdge(pos) && !smallDropAhead && !wp.Jump && !wp.Slide && !wp.Drop && !wp.Climb;
                 _in.Sprint = (wp.Jump && to.y > -1.2f && horizontal > 1.5f) || wp.Slide;
                 _in.Move = new Vector2(0, 1);
                 jumpCooldown -= Time.deltaTime;
