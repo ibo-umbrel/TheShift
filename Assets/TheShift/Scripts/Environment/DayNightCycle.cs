@@ -103,6 +103,17 @@ namespace TheShift.Environment
                 Key(0.78f, "#060A1E", "#1C2034", "#121420", "#000000", 0.0f, "#1E2238", "#12121A", "#464C6A", "#181C2E", 0.0020f),
                 Key(1.00f, "#060A1E", "#1C2034", "#121420", "#000000", 0.0f, "#1E2238", "#12121A", "#464C6A", "#181C2E", 0.0040f)
             };
+            // A golden morning: pale gold low sky under a soft blue, a warm low sun and a light fog in the distance,
+            // clearing towards midday, then a rosy evening.
+            _presets["Mist"] = new[]
+            {
+                Key(0.00f, "#7FA6CF", "#F3D9A8", "#EFC892", "#FFE3B0", 1.8f, "#B8B6B0", "#A08A6A", "#FFF1DA", "#A8A49E", 0.0024f),
+                Key(0.25f, "#5E8FC8", "#E8E0C8", "#E2CDA6", "#FFEED0", 2.0f, "#A8B4C4", "#98806A", "#FFF8EC", "#9CA6B4", 0.0018f),
+                Key(0.48f, "#46609E", "#F0B48C", "#DC8E70", "#FFB48A", 1.1f, "#8E8AA8", "#84604E", "#FFCCB0", "#80789A", 0.0020f),
+                Key(0.60f, "#151C3C", "#5C4456", "#352A38", "#000000", 0.0f, "#2C2E48", "#1C181E", "#705C70", "#252840", 0.0024f),
+                Key(0.78f, "#070B1F", "#1E2236", "#131522", "#000000", 0.0f, "#1E2238", "#12121A", "#464C6A", "#181C2E", 0.0024f),
+                Key(1.00f, "#070B1F", "#1E2236", "#131522", "#000000", 0.0f, "#1E2238", "#12121A", "#464C6A", "#181C2E", 0.0042f)
+            };
             Preset = "Sunset";
             _keys = _presets[Preset];
             Apply();

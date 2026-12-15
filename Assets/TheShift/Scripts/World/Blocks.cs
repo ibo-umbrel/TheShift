@@ -66,6 +66,13 @@ namespace TheShift.World
         TealTile,
         Chain,
         Rope,
+        // Level 5, the glass garden: orange roofs and cream stone, white marble, greenhouse glass and dark iron.
+        OrangeTile,
+        CreamStone,
+        Marble,
+        Glass,
+        DarkIron,
+        JungleLeaves,
         Count
     }
 
@@ -155,6 +162,12 @@ namespace TheShift.World
         TealTile,
         Chain,
         Rope,
+        OrangeTile,
+        CreamStone,
+        Marble,
+        Glass,
+        DarkIron,
+        JungleLeaves,
         Count
     }
 
@@ -342,6 +355,16 @@ namespace TheShift.World
             defs[(int)BlockType.Rope].Climbable = true;
             defs[(int)BlockType.Rope].Hardness = 0.3f;
             defs[(int)BlockType.Rope].Drop = BlockType.Rope;
+
+            // The glass garden: the walled city's roofs and stone, the arena's marble, and the greenhouse.
+            defs[(int)BlockType.OrangeTile] = Cube("Orange tile", TexLayer.OrangeTile, 1.0f, SoundMaterial.Stone, new Color(0.86f, 0.45f, 0.2f), false);
+            defs[(int)BlockType.CreamStone] = Cube("Cream stone", TexLayer.CreamStone, 1.4f, SoundMaterial.Stone, new Color(0.9f, 0.84f, 0.68f), false);
+            defs[(int)BlockType.Marble] = Cube("Marble", TexLayer.Marble, 1.6f, SoundMaterial.Stone, new Color(0.94f, 0.93f, 0.9f), false);
+            // Glass is solid but see-through: the mesher draws it in the cutout layer, panes clear and frame solid.
+            defs[(int)BlockType.Glass] = Cube("Glass", TexLayer.Glass, 0.4f, SoundMaterial.Glass, new Color(0.75f, 0.9f, 0.95f), false);
+            defs[(int)BlockType.Glass].Opaque = false;
+            defs[(int)BlockType.DarkIron] = Cube("Dark iron", TexLayer.DarkIron, 2.0f, SoundMaterial.Stone, new Color(0.18f, 0.2f, 0.22f), false);
+            defs[(int)BlockType.JungleLeaves] = Cube("Jungle leaves", TexLayer.JungleLeaves, 0.2f, SoundMaterial.Plant, new Color(0.14f, 0.44f, 0.2f), true);
 
             // Cubes drop themselves unless they say otherwise (grass drops soil).
             for (int i = 1; i < defs.Length; i++)

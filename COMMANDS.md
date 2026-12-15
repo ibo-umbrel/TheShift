@@ -184,7 +184,7 @@ line and a `[TheShift test] TRANSITION` line per summit:
 ```
 
 **Start at a later level** (it loads that level and the one before it). Only levels in the level catalog exist
-(levels 1 to 4 at the moment):
+(levels 1 to 5):
 
 ```powershell
 .\Builds\Windows\TheShift.exe -autoplay -level 2 -logFile Builds/test-logs/autoplay-level2.log

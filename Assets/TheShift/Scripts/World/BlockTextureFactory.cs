@@ -196,6 +196,12 @@ namespace TheShift.World
                 case TexLayer.TealTile: return Opaque(TealTile(x, y));
                 case TexLayer.Chain: return Chain(x, y);
                 case TexLayer.Rope: return Rope(x, y);
+                case TexLayer.OrangeTile: return Opaque(RoofTiles(x, y, new Color(0.88f, 0.46f, 0.2f), 701));
+                case TexLayer.CreamStone: return Opaque(CreamStone(x, y));
+                case TexLayer.Marble: return Opaque(Marble(x, y));
+                case TexLayer.Glass: return Glass(x, y);
+                case TexLayer.DarkIron: return Opaque(DarkIron(x, y));
+                case TexLayer.JungleLeaves: return Opaque(JungleLeaves(x, y));
                 default: return new Color32(255, 0, 255, 0);
             }
         }
@@ -914,6 +920,69 @@ namespace TheShift.World
             bool strand = ((x + y) / 2) % 2 == 0;
             var c = strand ? new Color(0.74f, 0.6f, 0.38f) : new Color(0.58f, 0.45f, 0.27f);
             return Shade(c, x == 6 || x == 9 ? 0.82f : 1f + H(x, y, 608) * 0.08f);
+        }
+
+        // ---- glass garden ----
+
+        /// <summary>Smooth cream limestone in long courses, warm and a little weathered.</summary>
+        private static Color CreamStone(int x, int y)
+        {
+            int course = y / 5;
+            bool joint = y % 5 == 0 || (x + course * 7) % 16 == 0;
+            var c = Shade(new Color(0.9f, 0.84f, 0.68f), 0.92f + V(x, y, 4, 702) * 0.12f);
+            return joint ? Shade(c, 0.8f) : c;
+        }
+
+        /// <summary>White marble with soft grey veins.</summary>
+        private static Color Marble(int x, int y)
+        {
+            var c = Shade(new Color(0.95f, 0.94f, 0.91f), 0.95f + V(x, y, 6, 703) * 0.06f);
+            float vein = Mathf.Abs(Mathf.Sin((x * 0.5f + y * 0.9f) + V(x, y, 5, 704) * 4f));
+            if (vein < 0.12f)
+            {
+                c = Color.Lerp(c, new Color(0.62f, 0.64f, 0.68f), 0.6f);
+            }
+            return c;
+        }
+
+        /// <summary>A greenhouse pane: a thin dark iron frame and clear glass with two pale glints.</summary>
+        private static Color32 Glass(int x, int y)
+        {
+            // One frame line on two edges, so that side by side the panes share a single thin grid line.
+            bool frame = x == 0 || y == 15;
+            if (frame)
+            {
+                return Shade(new Color(0.2f, 0.23f, 0.25f), 0.9f + H(x, y, 705) * 0.2f);
+            }
+            bool glint = x + y == 10 && x >= 3 && x <= 5;
+            return glint ? new Color(0.72f, 0.84f, 0.88f) : Clear;
+        }
+
+        /// <summary>Painted dark iron with rivets.</summary>
+        private static Color DarkIron(int x, int y)
+        {
+            var c = Shade(new Color(0.18f, 0.2f, 0.22f), 0.88f + V(x, y, 4, 706) * 0.2f);
+            if ((x == 2 || x == 13) && (y == 2 || y == 13))
+            {
+                c = Shade(c, 1.7f);
+            }
+            return c;
+        }
+
+        /// <summary>Big glossy jungle leaves, deep green with bright midribs.</summary>
+        private static Color JungleLeaves(int x, int y)
+        {
+            float n = V(x, y, 4, 707);
+            var c = Color.Lerp(new Color(0.07f, 0.3f, 0.13f), new Color(0.2f, 0.56f, 0.24f), n);
+            if ((x + y) % 7 == 0 && n > 0.4f)
+            {
+                c = Color.Lerp(c, new Color(0.5f, 0.78f, 0.35f), 0.6f);
+            }
+            if (H(x, y, 708) > 0.9f)
+            {
+                c = Shade(c, 0.6f);
+            }
+            return c;
         }
 
         private static Color32 LanternSide(int x, int y)

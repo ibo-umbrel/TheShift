@@ -114,7 +114,7 @@ sky, silhouette, layout, challenge), and make each row different from every earl
 first: if the black outline could be mistaken for a grey one, change the shape before anything else. A new sky needs
 a new preset in `DayNightCycle` (the `_presets` table).
 
-Each level is built around one main skill. Used so far: **build** (level 1), **climbing** (level 2), **ice sliding** (level 3), **drops and chain climbing** (level 4). The plan gives each later level its
+Each level is built around one main skill. Used so far: **build** (level 1), **climbing** (level 2), **ice sliding** (level 3), **drops and chain climbing** (level 4), **timing with lifts** (level 5). The plan gives each later level its
 own: tower climbing, sliding on ice, drops and rope crossings, timing with moving parts. A level may mix skills but
 must have a different main one, and WorldCheck compares the mix of route legs (section 8).
 
@@ -126,7 +126,10 @@ marked `Slide` (`RouteWaypoint.Slide`); a leg with both is a slide jump, made fr
 the ones above times `GameConfig.IceSpeedFactor` (1.35). A step down of 2 to 16 blocks onto a lower floor is
 marked `Drop` (`RouteWaypoint.Drop`); its gap across must stay under the drop limit. A leg up a chain or rope is
 marked `Climb` (`RouteWaypoint.Climb`): WorldCheck wants `Climbable` blocks within 1.6 m of the leg from its foot to
-within 2 blocks of its top, and the autopilot holds jump on it. A new movement (ice
+within 2 blocks of its top, and the autopilot holds jump on it. A leg on a lift is marked `Ride`
+(`RouteWaypoint.Ride`) and needs a `LiftSpec` in `WorldLayout.Lifts` (corner, 3 by 3, its floor's bottom and top
+heights): WorldCheck wants a lift within 2.5 m of the leg's start whose bottom and top meet the floors at each end,
+with its shaft clear of blocks, and the autopilot waits for the lift at the bottom before stepping on. A new movement (ice
 sliding, ladders, ropes, moving platforms) needs its code in the player controller, the autopilot and the world
 check before the level that depends on it.
 

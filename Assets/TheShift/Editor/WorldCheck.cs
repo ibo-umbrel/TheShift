@@ -282,6 +282,7 @@ namespace TheShift.EditorTools
             int slides = 0;
             int climbs = 0;
             int drops = 0;
+            int rides = 0;
             float hardest = 0f;
             var lines = new StringBuilder();
             for (int i = 1; i < route.Count; i++)
@@ -310,6 +311,11 @@ namespace TheShift.EditorTools
                 {
                     climbs++;
                     CheckClimb(loaded, a, b, i, report, lines);
+                }
+                if (b.Ride)
+                {
+                    rides++;
+                    CheckRide(level, loaded, a, b, i, report, lines);
                 }
                 if (b.Drop)
                 {
@@ -347,7 +353,7 @@ namespace TheShift.EditorTools
                     Fail(report, $"jump to stop {i} '{b.Label}' has a {gap:F1} m gap, over the {limit:F1} m limit");
                 }
             }
-            report.AppendLine($"   route: {route.Count - 1} legs, {jumps} jumps, {builds} legs that allow building, {slides} legs on ice, {climbs} climbs, {drops} drops; hardest jump at {hardest * 100f:F0}% of its limit");
+            report.AppendLine($"   route: {route.Count - 1} legs, {jumps} jumps, {builds} legs that allow building, {slides} legs on ice, {climbs} climbs, {drops} drops, {rides} lift rides; hardest jump at {hardest * 100f:F0}% of its limit");
             report.Append(lines);
         }
 
@@ -399,6 +405,66 @@ namespace TheShift.EditorTools
             {
                 Fail(report, $"climb to stop {index} '{b.Label}' needs a chain from y={Mathf.FloorToInt(from.y) + 1} to y={Mathf.FloorToInt(to.y) - 2}, but it runs {bottom}..{top}");
             }
+        }
+
+        /// <summary>
+        /// A ride leg needs a lift beside its lower stop whose deck stops level with that floor and, at the top, level
+        /// with the upper stop's floor, close enough to step off; and its shaft must be clear the whole way up.
+        /// </summary>
+        private static void CheckRide(Generated level, List<Generated> loaded, RouteWaypoint a, RouteWaypoint b, int index, StringBuilder report, StringBuilder lines)
+        {
+            LiftSpec lift = null;
+            float nearest = float.MaxValue;
+            foreach (LiftSpec spec in level.Layout.Lifts)
+            {
+                float d = FootprintDistance(spec, a.Position);
+                if (d < nearest)
+                {
+                    nearest = d;
+                    lift = spec;
+                }
+            }
+            if (lift == null || nearest > 2.5f)
+            {
+                Fail(report, $"ride to stop {index} '{b.Label}' has no lift within 2.5 m of stop {index - 1}");
+                return;
+            }
+            float boardFloor = a.Position.y - 0.02f;
+            float leaveFloor = b.Position.y - 0.02f;
+            float leaveDistance = FootprintDistance(lift, b.Position);
+            lines.AppendLine($"      ride to {index} '{b.Label}' on lift '{lift.Name}': deck {lift.BottomTop:F0} to {lift.TopTop:F0}, floors {boardFloor:F0} and {leaveFloor:F0}, {Lift.PeriodSeconds(lift):F0} s round trip");
+            if (Mathf.Abs(lift.BottomTop - boardFloor) > 0.6f || Mathf.Abs(lift.TopTop - leaveFloor) > 0.6f)
+            {
+                Fail(report, $"ride to stop {index} '{b.Label}': lift '{lift.Name}' stops at {lift.BottomTop}..{lift.TopTop}, not level with the floors {boardFloor:F1} and {leaveFloor:F1}");
+            }
+            if (leaveDistance > 2.5f)
+            {
+                Fail(report, $"ride to stop {index} '{b.Label}' is {leaveDistance:F1} m from lift '{lift.Name}' (most 2.5 m)");
+            }
+            int lowY = Mathf.FloorToInt(Mathf.Min(lift.BottomTop, lift.TopTop)) - 1;
+            int highY = Mathf.CeilToInt(Mathf.Max(lift.BottomTop, lift.TopTop)) + 2;
+            for (int x = lift.Corner.x; x < lift.Corner.x + lift.SizeX; x++)
+            {
+                for (int z = lift.Corner.z; z < lift.Corner.z + lift.SizeZ; z++)
+                {
+                    for (int y = lowY; y <= highY; y++)
+                    {
+                        if (Blocks.IsSolid(BlockIn(loaded, x, y, z)))
+                        {
+                            Fail(report, $"lift '{lift.Name}' shaft is blocked by {BlockIn(loaded, x, y, z)} at ({x}, {y}, {z})");
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+
+        /// <summary>How far a point is from a lift's footprint across the ground (0 when above it).</summary>
+        private static float FootprintDistance(LiftSpec lift, Vector3 p)
+        {
+            float dx = Mathf.Max(0f, Mathf.Max(lift.Corner.x - p.x, p.x - (lift.Corner.x + lift.SizeX)));
+            float dz = Mathf.Max(0f, Mathf.Max(lift.Corner.z - p.z, p.z - (lift.Corner.z + lift.SizeZ)));
+            return Mathf.Sqrt(dx * dx + dz * dz);
         }
 
         private static float SegmentDistance(Vector2 p, Vector2 a, Vector2 b)
@@ -548,7 +614,7 @@ namespace TheShift.EditorTools
             public float MeanIslandRadius;
             public Color Palette;
             /// <summary>Legs that are jumps, built across, slid on ice, climbed up chains and dropped: what the climb asks for.</summary>
-            public float[] Maneuvers = new float[5];
+            public float[] Maneuvers = new float[6];
         }
 
         private static Signature Describe(Generated level)
@@ -612,7 +678,11 @@ namespace TheShift.EditorTools
             sig.Palette = weight > 0f ? sum / weight : Color.black;
             foreach (var wp in level.Layout.Route)
             {
-                if (wp.Climb)
+                if (wp.Ride)
+                {
+                    sig.Maneuvers[5]++;
+                }
+                else if (wp.Climb)
                 {
                     sig.Maneuvers[3]++;
                 }

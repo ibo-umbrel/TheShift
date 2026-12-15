@@ -4,7 +4,7 @@ All notable changes to The Shift. The newest version is at the top.
 
 ## Unreleased
 
-**New: levels 2 to 4, the blossom clock tower, Winterlight village and the giant archway, and a level select**
+**New: levels 2 to 5, the blossom clock tower, Winterlight village, the giant archway and the glass garden, and a level select**
 
 - **Level 2, the blossom clock tower.** From level 1's summit an arched bridge and three petal stones lead onto a
   wide floating valley of cherry blossom trees and flower meadows, with a stream that pours off its edge and the
@@ -27,6 +27,15 @@ All notable changes to The Shift. The newest version is at the top.
   to the beacon. New blocks (arch rock, carved stone, teal tiles, chains, rope) and a new clear afternoon sky.
 - **Chains and ropes.** Hold jump (or walk into them) to climb chains and ropes; let go to slide slowly down, and
   hold sneak to stay put.
+- **Level 5, the glass garden.** The last level. From the top of the arch's summit tower a bridge leads onto the
+  walls of an old city of orange roofs on a misty golden morning. Jump the two breaks in the south wall, climb onto
+  the arena's ring and walk round it, drop onto the market hall's roof and follow the east wall to a glass bridge
+  into a great greenhouse dome full of jungle. Drop to the boardwalks over the ponds, ride a lift up to the giant
+  tree's deck, climb the chain up its trunk and ride the second lift up through the dome's crown to the beacon in
+  the cupola. New blocks (orange tiles, cream stone, marble, glass, dark iron, jungle leaves) and a new misty
+  morning sky.
+- **Lifts.** Lifts rise and fall on their own timetable, waiting a few seconds at the bottom and the top. Step on
+  while one waits and it carries you up; you cannot be trapped under one.
 
 - **Level select.** "Begin the climb" now opens a popup with the five planned levels. Levels you have reached can be
   started; later levels show as locked, and levels not built yet as "Coming soon". The highest level reached is

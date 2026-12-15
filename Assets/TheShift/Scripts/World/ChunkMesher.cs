@@ -169,13 +169,15 @@ namespace TheShift.World
 
         private void EmitCube(int x, int y, int z, Vector3Int origin, BlockType type, in BlockDef def)
         {
+            // See-through cubes (glass) go in the cutout layer and leave out faces shared with their own kind.
+            MeshLayer target = def.Opaque ? Opaque : Cutout;
             for (int f = 0; f < 6; f++)
             {
                 Vector3Int n = FaceNormals[f];
                 int nx = x + n.x;
                 int ny = y + n.y;
                 int nz = z + n.z;
-                if (_volume.IsOpaque(nx, ny, nz))
+                if (_volume.IsOpaque(nx, ny, nz) || (!def.Opaque && _volume.Get(nx, ny, nz) == type))
                 {
                     continue;
                 }
@@ -185,7 +187,7 @@ namespace TheShift.World
                 {
                     rotation = -1; // mirror horizontally
                 }
-                EmitFace(Opaque, x, y, z, origin, f, layer, rotation, 1f);
+                EmitFace(target, x, y, z, origin, f, layer, rotation, 1f);
             }
         }
 

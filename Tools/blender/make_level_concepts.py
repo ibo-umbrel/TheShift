@@ -125,6 +125,33 @@ def l4_world(x, z, y):
     return x + ox, z + oz, y + oy
 
 
+L5_ORIGIN = (544, 331, 358)
+
+
+def level5_parts():
+    """Level 5, from WorldGenerator.GlassGarden.cs, in level 5's own block coordinates (add L5_ORIGIN)."""
+    return {
+        "bridge": (29, 56, 42, 40),                  # from x, to x, z, floor
+        "ground": 30,
+        "city": (56, 144, 34, 146, 40),              # walls x0, x1, z0, z1, wall top
+        "gaps": [74, 86],                            # breaks in the south wall, 3 wide
+        "arena": (100.5, 72.5, 12, 21, 24, 46),      # centre x, z, field, ring inner, ring outer, ring top
+        "hall": (126, 138, 66, 79, 41),              # market hall x0, x1, z0, z1, roof
+        "dome": (185.5, 90.5, 34, 30, 32),           # centre x, z, sphere centre y, radius, garden ground
+        "balcony": (158, 163, 40),
+        "boardwalk": 33,
+        "tree": (195, 95, 46, 55, 61),               # trunk corner x, z, low deck, high deck, crown
+        "lifts": [(188, 95, 34, 47), (184, 89, 56, 66)],   # corner x, z, bottom top, top top (3 x 3)
+        "cupola": (65, 6.5),
+        "finish": (188.5, 90.5, 66),
+    }
+
+
+def l5_world(x, z, y):
+    ox, oy, oz = L5_ORIGIN
+    return x + ox, z + oz, y + oy
+
+
 PALETTES = {
     1: {
         "title": "Level 1 · Sunset meadows",
@@ -161,6 +188,15 @@ PALETTES = {
                    ("Water", (0.2, 0.42, 0.7))],
         "preset": "Highsun",
         "sky": [("zenith", "#2F6FC4"), ("horizon", "#CFE2F0"), ("low", "#E8D9B8"), ("sun", "#FFF4DC"), ("night", "#060A1E")],
+    },
+    5: {
+        "title": "Level 5 · The glass garden",
+        "blocks": [("Cream stone", (0.86, 0.76, 0.56)), ("Orange tile", (0.85, 0.42, 0.18)), ("Marble", (0.9, 0.89, 0.86)),
+                   ("Glass", (0.72, 0.84, 0.88)), ("Dark iron", (0.18, 0.2, 0.22)), ("Jungle leaves", (0.13, 0.43, 0.18)),
+                   ("Pale brick", (0.82, 0.72, 0.6)), ("Planks", (0.62, 0.45, 0.28)), ("Sand", (0.88, 0.78, 0.56)),
+                   ("Water", (0.2, 0.45, 0.68))],
+        "preset": "Mist",
+        "sky": [("zenith", "#7FA6CF"), ("horizon", "#F3D9A8"), ("low", "#EFC892"), ("sun", "#FFE3B0"), ("night", "#070B1F")],
     },
 }
 
@@ -351,10 +387,10 @@ def silhouette_board(level, out):
     o = bpy.context.object
     o.scale = (156, 76, 1)
     o.data.materials.append(sky)
-    scale = 0.2
-    # Shift so the drawing fits: x from about -15 to 635 world units maps across the board, y from about 60 to 375.
+    scale = 0.17
+    # Shift so the drawing fits: x from about -15 to 750 world units maps across the board, y from about 60 to 410.
     def px(x):
-        return (x - 310) * scale
+        return (x - 368) * scale
     def py(y):
         return (y - 60) * scale - 34
 
@@ -457,8 +493,34 @@ def silhouette_board(level, out):
         quad(t0, t1 + 1, top, platform + 1)
         quad(t0 - 1, t1 + 2, platform, platform + 2)
 
+    def draw_l5(mat, z):
+        parts = level5_parts()
+        def w(x, y):
+            wx, _, wy = l5_world(x, 0, y)
+            return px(wx), py(wy)
+        def quad(x0, x1, y0, y1):
+            a, b = w(x0, y0), w(x1, y1)
+            poly([(a[0], a[1], z), (b[0], a[1], z), (b[0], b[1], z), (a[0], b[1], z)], mat)
+        g = parts["ground"]
+        x0, x1, _, floor = parts["bridge"]
+        quad(x0, x1, floor - 1, floor + 1)
+        c0, c1, _, _, wall = parts["city"]
+        poly([(*w(c0 - 5, g), z), (*w(c1 + 5, g), z), (*w(c1 - 10, g - 20), z), (*w(100, g - 30), z), (*w(c0 + 10, g - 18), z)], mat)
+        quad(c0, c1 + 1, g, wall)
+        for tx in (c0 - 2, c1 - 4):
+            quad(tx, tx + 7, wall, wall + 6)
+            poly([(*w(tx - 1, wall + 6), z), (*w(tx + 8, wall + 6), z), (*w(tx + 3.5, wall + 12), z)], mat)
+        ax, _, _, _, outer, ring = parts["arena"]
+        quad(ax - outer, ax + outer, g, ring + 1)
+        dx, _, dy, r, dg = parts["dome"]
+        poly([(*w(dx - r - 4, dg), z), (*w(dx + r + 4, dg), z), (*w(dx + 18, dg - 22), z), (*w(dx - 14, dg - 18), z)], mat)
+        poly([(*w(dx + math.cos(a) * r, max(dg, dy + math.sin(a) * r)), z) for a in (i * math.pi / 24 for i in range(25))], mat)
+        cup, cr = parts["cupola"]
+        quad(dx - cr, dx + cr, cup - 1, cup + 6)
+        quad(dx - 5.5, dx + 5.5, cup + 6, cup + 8)
+
     # Add a draw_lN for each new level, drawn from the same numbers as its generator.
-    drawers = {1: draw_l1, 2: draw_l2, 3: draw_l3, 4: draw_l4}
+    drawers = {1: draw_l1, 2: draw_l2, 3: draw_l3, 4: draw_l4, 5: draw_l5}
     for earlier in range(1, level):
         drawers[earlier](grey, 0.0)
     drawers[level](black, 0.1)
@@ -641,6 +703,67 @@ def maneuver_board(level, out):
         text(f"Summit tower  chain {top} to {parts['tower'][4]}", *q(a1 + 30, 180), 1, 1.6, cream)
         text("Pink: drops (5 to 16 blocks).  Green: chains climbed by holding jump.  Grey: walks.", 0, -34, 1, 2.0, cream)
         text("Orange: the beast's back.  Red: the arch, its town on top.  No building and no jumps needed.", 0, -38, 1, 2.0, cream)
+    elif level == 5:
+        parts = level5_parts()
+        drop = material("Drop", (1.0, 0.45, 0.55), flat=True)
+        climb = material("Climb", (0.55, 1.0, 0.6), flat=True)
+        ride = material("Ride", (1.0, 0.85, 0.3), flat=True)
+        stone = material("Cream stone", PALETTES[5]["blocks"][0][1], flat=True)
+        glass = material("Glass", (0.45, 0.62, 0.7), flat=True)
+        s = 0.3
+        def q(x, z):
+            return (x - 118) * s, (z - 92) * s - 2
+        c0, c1, cz0, cz1, wall = parts["city"]
+        bpy.ops.mesh.primitive_plane_add(size=1, location=(*q((c0 + c1) / 2, (cz0 + cz1) / 2), 0))
+        bpy.context.object.scale = ((c1 - c0) * s, (cz1 - cz0) * s, 1)
+        bpy.context.object.data.materials.append(island)
+        ax, az, _, _, outer, ring = parts["arena"]
+        disc(*q(ax, az), outer * s, stone)
+        text(f"Arena  ring walk {ring + 1}", *q(ax, az + outer + 5), 1, 1.6, cream)
+        text(f"Walled city  walls {wall}", *q(c0 + 28, cz1 - 10), 1, 1.6, cream)
+        dx, dz, _, r, dg = parts["dome"]
+        disc(*q(dx, dz), r * s, glass)
+        text(f"Glass dome  garden {dg}", *q(dx, dz + r + 4), 1, 1.6, cream)
+        x0, x1, bz, _ = parts["bridge"]
+        line(q(x0, bz + 1), q(x1, bz + 1), walk, 0.9)
+        text("From level 4's tower", *q(x0 + 4, bz - 8), 1, 1.6, cream)
+        route = [q(c0 + 1.5, bz + 0.5), q(c0 + 1.5, cz0 + 1.5)]
+        line(*route, walk, 0.7)
+        prev = route[-1]
+        for gx in parts["gaps"]:
+            line(prev, q(gx - 1.5, cz0 + 1.5), walk, 0.7)
+            line(q(gx - 1.5, cz0 + 1.5), q(gx + 3.5, cz0 + 1.5), jump, 0.9)
+            prev = q(gx + 3.5, cz0 + 1.5)
+        text("Two breaks in the south wall", *q(80, cz0 - 9), 1, 1.6, cream)
+        line(prev, q(ax, cz0 + 1.5), walk, 0.7)
+        line(q(ax, cz0 + 1.5), q(ax, az - 22.5), walk, 0.7)
+        pts = [q(ax + math.cos(a) * 22.5, az + math.sin(a) * 22.5) for a in (math.radians(-90 + k * 22.5) for k in range(5))]
+        for a, b in zip(pts, pts[1:]):
+            line(a, b, walk, 0.7)
+        h0, h1, hz0, hz1, roof = parts["hall"]
+        bpy.ops.mesh.primitive_plane_add(size=1, location=(*q((h0 + h1) / 2, (hz0 + hz1) / 2), 0.02))
+        bpy.context.object.scale = ((h1 - h0) * s, (hz1 - hz0) * s, 1)
+        bpy.context.object.data.materials.append(build)
+        line(pts[-1], q(h0 + 2.5, 72.5), drop, 0.9)
+        text(f"Market hall roof  drop {ring + 1} > {roof + 1}", *q(h0 + 6, hz0 - 6), 1, 1.6, cream)
+        east = [q(h0 + 2.5, 72.5), q(c1 - 1.5, 72.5), q(c1 - 1.5, 90.5), q(157, 90.5)]
+        for a, b in zip(east, east[1:]):
+            line(a, b, walk, 0.7)
+        b0, b1, _ = parts["balcony"]
+        line(q(157, 90.5), q(b1, 90.5), walk, 0.7)
+        line(q(b1, 90.5), q(b1 + 4, 90.5), drop, 0.9)
+        board = [q(b1 + 4, 90.5), q(175.5, 90.5), q(175.5, 96.5), q(186.5, 96.5)]
+        for a, b in zip(board, board[1:]):
+            line(a, b, walk, 0.7)
+        tx, tz, low, high, _ = parts["tree"]
+        disc(*q(tx + 1.5, tz + 1.5), 5.6 * s, build)
+        for (lx, lz, bottom, top) in parts["lifts"]:
+            disc(*q(lx + 1.5, lz + 1.5), 1.6 * s * 2, ride)
+        disc(*q(194.5, 96.5), 0.9, climb)
+        text(f"Tree lift  {parts['lifts'][0][2]} > {parts['lifts'][0][3]}, chain to {high}", *q(tx + 18, tz + 8), 1, 1.6, cream)
+        text(f"Crown lift  {parts['lifts'][1][2]} > {parts['lifts'][1][3]}, cupola", *q(tx + 18, tz - 12), 1, 1.6, cream)
+        text("Yellow: lift rides (step on while it waits at the bottom).  Pink: drops.  Green: chain.  Blue: jumps.", 0, -34, 1, 2.0, cream)
+        text("Grey: walks along walls, the arena's ring and boardwalks.  No building needed.", 0, -38, 1, 2.0, cream)
     render(scene, out)
 
 
@@ -987,6 +1110,126 @@ def l4_landmark(out):
     render(scene, out)
 
 
+# ---------------------------------------------------------------- level 5 renders
+
+def build_glass_garden():
+    """Blocky stand-ins for level 5's walled city, arena, market hall, glass dome, giant tree and cupola."""
+    parts = level5_parts()
+    blocks = dict(PALETTES[5]["blocks"])
+    cream_stone = material("Cream stone", blocks["Cream stone"])
+    tile = material("Orange tile", blocks["Orange tile"])
+    marble = material("Marble", blocks["Marble"])
+    iron = material("Dark iron", blocks["Dark iron"])
+    leaves = material("Jungle leaves", blocks["Jungle leaves"])
+    brick = material("Pale brick", blocks["Pale brick"])
+    planks = material("Planks", blocks["Planks"])
+    sand = material("Sand", blocks["Sand"])
+    water = material("Water", blocks["Water"], roughness=0.1)
+    grass = material("Grass", (0.36, 0.5, 0.2))
+    rock = material("Stone", (0.5, 0.5, 0.52))
+    log = material("Log", (0.36, 0.23, 0.15))
+    glass = material("Glass", blocks["Glass"], roughness=0.05)
+    if hasattr(glass, "surface_render_method"):
+        glass.surface_render_method = "BLENDED"
+    elif hasattr(glass, "blend_method"):
+        glass.blend_method = "BLEND"
+    bsdf = glass.node_tree.nodes.get("Principled BSDF")
+    if bsdf is not None and "Alpha" in bsdf.inputs:
+        bsdf.inputs["Alpha"].default_value = 0.25
+    g = parts["ground"]
+    c0, c1, z0, z1, wall = parts["city"]
+    box(c0 - 5, c1 + 5, z0 - 5, z1 + 5, g - 2, g, grass)
+    box(c0 + 5, c1 - 5, z0 + 5, z1 - 5, g - 24, g - 2, rock)
+    for a, b, c, d in ((c0, c0 + 3, z0, z1 + 1), (c1 - 2, c1 + 1, z0, z1 + 1), (c0, c1 + 1, z1 - 2, z1 + 1)):
+        box(a, b, c, d, g, wall + 1, cream_stone)
+    x = c0
+    for gx in parts["gaps"] + [c1 + 1]:
+        box(x, gx, z0, z0 + 3, g, wall + 1, cream_stone)
+        x = gx + 3
+    for tx, tz in ((c0 - 2, z1 - 4), (c1 - 4, z1 - 4), (c1 - 4, z0 - 2)):
+        box(tx, tx + 7, tz, tz + 7, g, wall + 7, cream_stone)
+        bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=1, radius2=0, depth=1, location=to_blender(tx + 3.5, tz + 3.5, wall + 10))
+        o = bpy.context.object
+        o.rotation_euler = (0, 0, math.pi / 4)
+        o.scale = (6.4, 6.4, 6)
+        o.data.materials.append(tile)
+    ax, az, field, inner, outer, ring = parts["arena"]
+    cylinder(ax, az, ring + 1, outer, ring + 1 - g, cream_stone, verts=48)
+    cylinder(ax, az, ring + 1.05, inner, ring - g, marble, verts=48, taper=0.55)
+    cylinder(ax, az, g + 0.1, field, 0.2, sand, verts=48)
+    h0, h1, hz0, hz1, roof = parts["hall"]
+    box(h0, h1, hz0, hz1, g, roof + 1, brick)
+    for i in range(36):
+        lx, lz = 62 + (i % 8) * 10, 42 + (i // 8) * 22 + (i % 3) * 3
+        if math.hypot(lx + 3.5 - ax, lz + 3.5 - az) < outer + 4 or (h0 - 4 < lx < h1 + 2 and hz0 - 8 < lz < hz1 + 2) or lx + 7 > c1 - 3 or lz + 7 > z1 - 3:
+            continue
+        box(lx, lx + 7, lz, lz + 7, g, g + 5, cream_stone if i % 3 else brick)
+        bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=1, radius2=0, depth=1, location=to_blender(lx + 3.5, lz + 3.5, g + 7))
+        o = bpy.context.object
+        o.rotation_euler = (0, 0, math.pi / 4)
+        o.scale = (6.4, 6.4, 4)
+        o.data.materials.append(tile)
+    x0, x1, bz, floor = parts["bridge"]
+    box(x0, x1, bz, bz + 2, floor - 1, floor + 1, cream_stone)
+    dx, dz, dy, r, dg = parts["dome"]
+    cylinder(dx, dz, dg, r + 4, 2, grass, verts=48)
+    cylinder(dx, dz, dg - 2, r + 3.5, 26, rock, verts=48, taper=0.4)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=24, radius=r, location=to_blender(dx, dz, dy))
+    bpy.context.object.data.materials.append(glass)
+    for k in range(12):
+        a = k * math.pi / 6
+        pts = [(dx + math.cos(a) * r * math.cos(t), dz + math.sin(a) * r * math.cos(t), dy + r * math.sin(t)) for t in (j * math.pi / 24 for j in range(1, 12))]
+        for (ax0, az0, ay0) in pts:
+            box(ax0 - 0.5, ax0 + 0.5, az0 - 0.5, az0 + 0.5, ay0 - 0.5, ay0 + 0.5, iron)
+    box(c1 + 1, 157, 89, 92, wall - 1, wall, marble)
+    tx, tz, low, high, crown = parts["tree"]
+    box(tx, tx + 3, tz, tz + 3, dg, crown, log)
+    cylinder(tx + 1.5, tz + 1.5, low, 5.6, 1, planks, verts=16)
+    cylinder(tx + 1.5, tz + 1.5, high, 4.6, 1, planks, verts=16)
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=7, location=to_blender(tx + 1.5, tz + 1.5, crown))
+    bpy.context.object.scale = (1, 1, 0.6)
+    bpy.context.object.data.materials.append(leaves)
+    for i in range(22):
+        b = i * 2.39996
+        d = 6 + (i * 37 % 100) / 100 * 18
+        x, z = dx + math.cos(b) * d, dz + math.sin(b) * d
+        if math.hypot(x - tx, z - tz) < 9:
+            continue
+        cylinder(x, z, dg + 8, 0.6, 8, log, verts=6)
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=3, location=to_blender(x, z, dg + 9))
+        bpy.context.object.scale = (1, 1, 0.45)
+        bpy.context.object.data.materials.append(leaves)
+    box(166, 176, 95, 107, dg - 0.6, dg + 0.05, water)
+    for lx, lz, bottom, top in parts["lifts"]:
+        box(lx, lx + 3, lz, lz + 3, top - 1, top, planks)
+    cup, cr = parts["cupola"]
+    cylinder(dx, dz, cup, cr, 1, marble, verts=24)
+    for ox, oz in ((-4, -4), (4, -4), (-4, 4), (4, 4)):
+        box(dx + ox - 0.5, dx + ox + 0.5, dz + oz - 0.5, dz + oz + 0.5, cup, cup + 6, marble)
+    cylinder(dx, dz, cup + 7, 5.5, 1, iron, verts=24)
+    box(184, 187, 86, 89, cup, cup + 2, material("Beacon", (1.0, 0.85, 0.4), emission=3.0))
+
+
+def mist_scene():
+    scene = reset()
+    sky_gradient(scene, [hex_rgb(h) for h in ("#EFC892", "#F3D9A8", "#A9C1DB", "#7FA6CF")])
+    sun(scene, (math.radians(62), 0, math.radians(-70)), energy=3.6, colour=(1.0, 0.9, 0.72))
+    build_glass_garden()
+    return scene
+
+
+def l5_overview(out):
+    scene = mist_scene()
+    camera(scene, to_blender(20, -20, 120), to_blender(130, 90, 40), lens=24)
+    render(scene, out)
+
+
+def l5_landmark(out):
+    scene = mist_scene()
+    camera(scene, to_blender(120, 40, 70), to_blender(185, 90, 48), lens=28)
+    render(scene, out)
+
+
 def convert(source_name, out):
     src = os.path.join(OLD_CONCEPTS, source_name)
     if not os.path.exists(src):
@@ -1019,6 +1262,9 @@ def make(level):
     if level == 4:
         l4_overview(name(1, "overview"))
         l4_landmark(name(5, "landmark"))
+    if level == 5:
+        l5_overview(name(1, "overview"))
+        l5_landmark(name(5, "landmark"))
     silhouette_board(level, name(2, "silhouette"))
     palette_board(level, name(3, "palette"))
     maneuver_board(level, name(4, "maneuvers"))

@@ -47,6 +47,23 @@ namespace TheShift.World
         public bool IntoClouds;
     }
 
+    /// <summary>
+    /// A lift: a flat platform that rides up and down a shaft on a fixed timetable, never stopping for the player.
+    /// Its corner, size and heights are in blocks; BottomTop and TopTop are the heights of its top surface (where feet
+    /// stand) at each end of its travel.
+    /// </summary>
+    public sealed class LiftSpec
+    {
+        public string Name;
+        public Vector3Int Corner;
+        public int SizeX = 3;
+        public int SizeZ = 3;
+        public float BottomTop;
+        public float TopTop;
+        /// <summary>Seconds into the timetable at time zero, so lifts in a row do not move in step.</summary>
+        public float Phase;
+    }
+
     public sealed class RouteWaypoint
     {
         public Vector3 Position;
@@ -65,6 +82,8 @@ namespace TheShift.World
         public bool Climb;
         /// <summary>The way to this waypoint steps off an edge onto something lower: a drop, not a jump.</summary>
         public bool Drop;
+        /// <summary>The way to this waypoint is on a lift: step on at the bottom, ride up, step off at the top.</summary>
+        public bool Ride;
 
         public RouteWaypoint(Vector3 position, bool allowBuild, string label, bool stockUp = false)
         {
@@ -111,6 +130,7 @@ namespace TheShift.World
     {
         public readonly List<IslandSpec> Islands = new List<IslandSpec>();
         public readonly List<WaterfallSpec> Waterfalls = new List<WaterfallSpec>();
+        public readonly List<LiftSpec> Lifts = new List<LiftSpec>();
         public readonly List<RouteWaypoint> Route = new List<RouteWaypoint>();
         public readonly List<Vector3> CreatureSpawns = new List<Vector3>();
         /// <summary>Name and subtitle shown the first time the player lands on each island, keyed by island name.</summary>
@@ -164,6 +184,12 @@ namespace TheShift.World
             foreach (var waypoint in Route)
             {
                 waypoint.Position += o;
+            }
+            foreach (var lift in Lifts)
+            {
+                lift.Corner += offset;
+                lift.BottomTop += offset.y;
+                lift.TopTop += offset.y;
             }
             for (int i = 0; i < CreatureSpawns.Count; i++)
             {

@@ -60,6 +60,9 @@ namespace TheShift.World
                 case "GiantArchway":
                     steps = GenerateGiantArchway();
                     break;
+                case "GlassGarden":
+                    steps = GenerateGlassGarden();
+                    break;
                 case "ProvingGround":
                     steps = GenerateProvingGround();
                     break;

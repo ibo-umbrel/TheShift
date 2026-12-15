@@ -63,6 +63,22 @@
       "dayLengthSeconds": 720,
       "startTimeOfDay": 0.1,
       "challenge": "Drop and climb: drop from the bridge into the valley, walk the stone beast's back, climb the chains up the arch's leg, drop from roof to roof of the hanging houses and climb the summit tower."
+    },
+    {
+      "number": 5,
+      "name": "The glass garden",
+      "subtitle": "Over the city walls and up through the greenhouse to the cupola",
+      "generator": "GlassGarden",
+      "conceptFolder": "reference/concept/levels/005",
+      "regionSize": { "x": 224, "y": 192, "z": 224 },
+      "chunkSize": 32,
+      "start": { "x": 24.5, "y": 41.02, "z": 40.5 },
+      "summit": { "x": 185.5, "y": 67.0, "z": 87.5 },
+      "finish": { "x": 188.5, "y": 66.02, "z": 90.5 },
+      "sky": "Mist",
+      "dayLengthSeconds": 900,
+      "startTimeOfDay": 0.04,
+      "challenge": "Timing: jump the two breaks in the city wall, round the arena's ring, then ride the greenhouse lifts while they wait at the bottom, up through the jungle to the cupola on the dome."
     }
   ]
 }

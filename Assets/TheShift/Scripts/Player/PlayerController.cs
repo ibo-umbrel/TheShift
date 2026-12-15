@@ -27,6 +27,8 @@ namespace TheShift.Player
         public bool OnIce { get; private set; }
         /// <summary>Touching a chain or rope: forward or jump climbs it, sneak holds on, otherwise a slow slide down.</summary>
         public bool Climbing { get; private set; }
+        /// <summary>The lift the player is standing on, if any.</summary>
+        public Lift RidingLift => _riding;
         public bool MovementEnabled { get; set; }
         public bool LookEnabled { get; set; }
         public float ExtraFov { get; set; }
@@ -51,6 +53,7 @@ namespace TheShift.Player
         private float _bobPhase;
         private float _bobAmount;
         private float _footDistance;
+        private Lift _riding;
 
         private const float HalfWidth = GameConfig.PlayerWidth * 0.5f;
         private const float Height = GameConfig.PlayerHeight;
@@ -149,6 +152,7 @@ namespace TheShift.Player
                 Velocity.y = 0f;
             }
             InWater = IsWater(pos + Vector3.up * 0.3f) || IsWater(pos + Vector3.up * 1.1f);
+            pos = RideAndAvoidLifts(pos);
 
             Vector2 move = MovementEnabled ? Input.Move : Vector2.zero;
             bool sneaking = MovementEnabled && Input.Sneak;
@@ -236,13 +240,16 @@ namespace TheShift.Player
 
             pos = MoveHorizontal(pos, 0, Velocity.x * dt, sneaking, wasGrounded);
             pos = MoveHorizontal(pos, 2, Velocity.z * dt, sneaking, wasGrounded);
+            float feetBeforeFall = pos.y;
             pos = MoveVertical(pos, Velocity.y * dt);
+            pos = LandOnLifts(feetBeforeFall, pos);
+            bool onLift = _riding != null && Mathf.Abs(pos.y - _riding.Top) < 0.06f && OverFootprint(_riding, pos);
 
             if (!Grounded && Velocity.y <= 0f && Collides(pos + Vector3.down * 0.04f))
             {
                 Grounded = true;
             }
-            else if (Grounded && !Collides(pos + Vector3.down * 0.04f))
+            else if (Grounded && !onLift && !Collides(pos + Vector3.down * 0.04f))
             {
                 Grounded = false;
             }
@@ -417,9 +424,26 @@ namespace TheShift.Player
             }
             Vector3 target = pos;
             target[axis] += delta;
+            Lift side = LiftInTheWay(target);
+            if (side != null)
+            {
+                // A deck a little above the feet is stepped onto, like a block's edge; otherwise its side is a wall.
+                float rise = side.Top - target.y;
+                if ((wasGrounded || _coyote > 0f) && rise > 0f && rise <= 0.55f && !Collides(new Vector3(target.x, side.Top + Epsilon, target.z)))
+                {
+                    target.y = side.Top + Epsilon;
+                    _stepSmooth -= rise;
+                    _riding = side;
+                    Velocity.y = 0f;
+                    return target;
+                }
+                Velocity[axis] = 0f;
+                return pos;
+            }
             if (!Collides(target))
             {
-                if (sneaking && Grounded && !HasGroundUnder(target))
+                // Sneaking keeps the player on whatever holds them up: blocks, or the deck of the lift they ride.
+                if (sneaking && Grounded && !HasGroundUnder(target) && !(_riding != null && OverFootprint(_riding, target)))
                 {
                     Velocity[axis] = 0f;
                     return pos;
@@ -496,6 +520,89 @@ namespace TheShift.Player
             }
             Velocity.y = 0f;
             return target;
+        }
+
+        // ---------------------------------------------------------------- lifts
+
+        private static bool OverFootprint(Lift lift, Vector3 feet)
+        {
+            return feet.x + HalfWidth > lift.MinX && feet.x - HalfWidth < lift.MaxX && feet.z + HalfWidth > lift.MinZ && feet.z - HalfWidth < lift.MaxZ;
+        }
+
+        /// <summary>True when a body standing at these feet overlaps the deck's one-block slab.</summary>
+        private static bool OverlapsDeck(Lift lift, Vector3 feet)
+        {
+            return OverFootprint(lift, feet) && feet.y < lift.Top - 0.02f && feet.y + Height > lift.Top - 1f;
+        }
+
+        private static Lift LiftInTheWay(Vector3 feet)
+        {
+            foreach (Lift lift in Lift.Active)
+            {
+                if (OverlapsDeck(lift, feet))
+                {
+                    return lift;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Carries a rider with the deck, and pushes the player out from under a deck coming down onto them.
+        /// </summary>
+        private Vector3 RideAndAvoidLifts(Vector3 pos)
+        {
+            if (_riding != null && (!_riding.isActiveAndEnabled || !OverFootprint(_riding, pos) || pos.y > _riding.Top + 0.3f || pos.y < _riding.Top - 0.6f))
+            {
+                _riding = null;
+            }
+            if (_riding != null && Velocity.y <= Mathf.Max(0f, _riding.VerticalSpeed) + 0.01f)
+            {
+                pos.y = _riding.Top + Epsilon;
+                Velocity.y = 0f;
+                Grounded = true;
+            }
+            foreach (Lift lift in Lift.Active)
+            {
+                if (lift != _riding && OverlapsDeck(lift, pos))
+                {
+                    if (pos.y > lift.Top - 0.5f)
+                    {
+                        pos.y = lift.Top + Epsilon;
+                        _riding = lift;
+                        Grounded = true;
+                    }
+                    else
+                    {
+                        pos.y = lift.Top - 1f - Height - Epsilon;
+                        Velocity.y = Mathf.Min(Velocity.y, lift.VerticalSpeed);
+                    }
+                    Velocity.y = Mathf.Min(Velocity.y, 0f);
+                }
+            }
+            return pos;
+        }
+
+        /// <summary>Stops a fall on a deck the feet passed through this frame (Simulate plays the landing).</summary>
+        private Vector3 LandOnLifts(float feetBefore, Vector3 pos)
+        {
+            foreach (Lift lift in Lift.Active)
+            {
+                if (pos.y >= lift.Top || !OverFootprint(lift, pos))
+                {
+                    continue;
+                }
+                // The deck may have risen a little this frame, so a small allowance below its top still counts.
+                float allowance = 0.05f + Mathf.Max(0f, lift.VerticalSpeed) * Time.deltaTime;
+                if (feetBefore >= lift.Top - allowance && Velocity.y <= Mathf.Max(0f, lift.VerticalSpeed) + 0.01f)
+                {
+                    pos.y = lift.Top + Epsilon;
+                    Velocity.y = 0f;
+                    Grounded = true;
+                    _riding = lift;
+                }
+            }
+            return pos;
         }
 
         // ---------------------------------------------------------------- view

@@ -11,7 +11,7 @@
 | Version | 1.3.0 |
 | Platforms | Web browser (WebGL 2), Windows 10/11 (64-bit), Linux (64-bit) |
 | Genre | Exploration, building, climbing |
-| Play time | About 5 to 10 minutes for a first climb of level 1, a few minutes more for each of levels 2 to 4 (the autopilot climbs each in under 4); five levels are planned in one continuous climb |
+| Play time | About 5 to 10 minutes for a first climb of level 1, a few minutes more for each of levels 2 to 5 (the autopilot climbs each in under 4); five levels are planned in one continuous climb |
 | Players | Single player, or up to 5 together over LAN (Windows and Linux) |
 | Input | Mouse and keyboard |
 | Engine | Unity 6, every texture, sound and model made in code and Blender |
@@ -39,8 +39,9 @@ blossom tree, to climb the pink clock tower's winding outside stair. Level 3 is 
 slide across a frozen lake and jump its open water, hop along the snowy rooftops, climb the scaffold by a giant
 snowman house, ride the ice chute and follow the garland up a huge Christmas tree to its star. Level 4 drops into a sunny river
 valley: walk the back of a giant stone beast, climb chains up the leg of a huge rock arch with a town on top, drop
-from roof to roof of the houses hanging under it and climb the summit tower. Coming next: a glass garden beyond a
-walled city.
+from roof to roof of the houses hanging under it and climb the summit tower. Level 5, the last, crosses the walls
+of an old city of orange roofs and the ring of its arena into a glass greenhouse full of jungle, and rides its lifts
+up through the dome to the cupola on top.
 
 Watch your step. Falling off an island is a long way down.
 

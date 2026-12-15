@@ -42,6 +42,9 @@ namespace TheShift
         public const float ClimbSlideSpeed = 1.6f;
         /// <summary>Most a climber moves sideways, so pushing forward keeps them on a free-hanging rope.</summary>
         public const float ClimbHorizontalSpeed = 1.2f;
+        /// <summary>How fast lifts travel, and how long they wait at each end before setting off again.</summary>
+        public const float LiftSpeed = 2.4f;
+        public const float LiftWait = 2.5f;
         public const float CoyoteTime = 0.12f;
         public const float JumpBufferTime = 0.14f;
         public const float MouseSensitivity = 0.11f;

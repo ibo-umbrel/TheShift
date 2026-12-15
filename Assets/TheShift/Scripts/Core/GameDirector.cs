@@ -337,6 +337,12 @@ namespace TheShift
             var falls = new GameObject("Waterfalls").AddComponent<Waterfalls>();
             falls.transform.SetParent(region.Dressing, false);
             falls.Build(region.Layout.Waterfalls, falls.transform);
+            foreach (LiftSpec spec in region.Layout.Lifts)
+            {
+                var lift = new GameObject("Lift").AddComponent<Lift>();
+                lift.transform.SetParent(region.Dressing, false);
+                lift.Initialise(spec, _world);
+            }
             yield return null;
 
             SpawnCreatures(region);

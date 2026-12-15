@@ -11,9 +11,10 @@ The climb is planned as five levels, each starting on the summit of the one befo
 | 2 | The blossom clock tower | Built |
 | 3 | Winterlight village (Christmas) | Built |
 | 4 | The giant archway | Built |
-| 5 | The glass garden | Planned, next to build |
+| 5 | The glass garden | Built |
 
-The level select popup shows all five; planned levels read "Coming soon" until they are in the level catalog.
+All five are built and in the level catalog; the level select popup shows them all. A level that is planned but
+not yet in the catalog reads "Coming soon" there.
 
 ## Reference images
 
@@ -163,7 +164,7 @@ under it on chains. The climb goes up one leg of the arch, along the top, and ac
 - Not built from the plan yet: ladders (chains do that part), rope walkways between the hanging houses (drops do
   that part), tree houses in the forest.
 
-## Level 5: The glass garden
+## Level 5: The glass garden (built)
 
 **Idea.** The final level: a walled old city of orange roofs around a great arena, and beyond it a giant glass
 greenhouse with a jungle inside. The summit is the top of the glass dome.
@@ -179,6 +180,33 @@ greenhouse with a jungle inside. The summit is the top of the glass dome.
 - **Materials:** orange roof tiles, cream stone, white marble, glass, dark iron, jungle leaves, vines, water.
 - **Palette:** orange and cream outside, glass blue and deep jungle green inside.
 - **Sky:** new `Mist` preset: a golden morning with soft fog in the streets.
+
+**As built** (`WorldGenerator.GlassGarden.cs`, concept boards in `reference/concept/levels/005/`, web references in
+`reference/concept/levels/005/refs/sources.md`):
+
+- A cream stone bridge with lanterns runs east from the top of level 4's summit tower onto the west wall of a city
+  about 90 by 110 blocks: cream stone walls 10 blocks high with crenels and a wall walk, towers with orange roofs at
+  three corners, streets of cream paving and cottages of cream stone, pale brick and white trim with orange roofs.
+- Along the south wall, two jumps over places where the wall has broken away, then a stair north onto the arena's
+  ring: marble seats rising in tiers round a sand field, an outer wall with two rows of arched recesses, and a walk
+  round the top behind a crenelled parapet, open over the stair and on the east side. Gates at ground level lead out.
+- From the ring's east side a drop onto the flat roof of the market hall (arched openings, stalls inside), a plank
+  walk to the east wall, and along it to a marble bridge with glass rails into the greenhouse.
+- The greenhouse: a glass dome 30 blocks in radius on a cream stone base, with dark iron ribs every 30 degrees and
+  two iron rings. Inside, a balcony by the door, a drop to plank boardwalks on iron posts over two ponds, jungle
+  trees with vines, ferns and flowers, and a giant jungle tree with two round decks.
+- Two lifts (the new moving parts): the tree lift carries you from the boardwalk up 13 blocks to the tree's low
+  deck, a chain climbs the trunk through the high deck, and the crown lift rises 10 blocks through an opening in
+  the dome's crown to the cupola: a marble floor, four pillars and a glass cap, with the beacon's dais beside it.
+- Lifts are `LiftSpec`s in the layout, built by `GameDirector` as `Lift` objects: a 3 by 3 plank deck with an iron
+  rim that waits at the bottom, rises, waits at the top and comes back down on its own timetable (`GameConfig`
+  `LiftSpeed`, `LiftWait`). The player rides it, can step onto it from the side and is pushed out from under it.
+  A ride is marked `Ride` on the route; WorldCheck checks the lift's bottom and top meet the floors at each end of
+  the leg and that its shaft is clear, and the autopilot waits for it at the bottom.
+- New blocks: orange tile, cream stone, marble, glass (the first see-through solid block; drawn in the cutout
+  layer), dark iron, jungle leaves. Sky: the new `Mist` preset, starting just after sunrise (0.04).
+- Not built from the plan yet: water wheels and opening glass panels (lifts do the timing part), walking on the
+  dome's ribs (the route goes up inside it).
 
 ## Keeping the levels distinct
 
@@ -199,4 +227,4 @@ greenhouse with a jungle inside. The summit is the top of the glass dome.
    sky, the generator, then the tests in the playbook (done).
 2. Level 3: slippery ice movement first, then the level as above (done).
 3. Level 4: ropes and chains first, then the level (done).
-4. Level 5: moving parts (lifts) first, then the level.
+4. Level 5: moving parts (lifts) first, then the level (done).

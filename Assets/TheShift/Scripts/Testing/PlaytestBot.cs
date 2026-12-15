@@ -678,6 +678,25 @@ namespace TheShift.Testing
         }
 
         /// <summary>True when nothing solid lies below the cell, within a little more than a level's height.</summary>
+        /// <summary>The lift whose deck is nearest the feet across the ground, within 4 m, or null.</summary>
+        private static Lift NearestLift(Vector3 pos)
+        {
+            Lift best = null;
+            float bestDistance = 4f;
+            foreach (Lift lift in Lift.Active)
+            {
+                float dx = Mathf.Max(0f, Mathf.Max(lift.MinX - pos.x, pos.x - lift.MaxX));
+                float dz = Mathf.Max(0f, Mathf.Max(lift.MinZ - pos.z, pos.z - lift.MaxZ));
+                float distance = Mathf.Sqrt(dx * dx + dz * dz);
+                if (distance < bestDistance)
+                {
+                    bestDistance = distance;
+                    best = lift;
+                }
+            }
+            return best;
+        }
+
         /// <summary>The middle of the climbable column nearest the body, at the body's height, or the position itself.</summary>
         private Vector3 NearestClimbableCentre(Vector3 pos)
         {
@@ -812,6 +831,45 @@ namespace TheShift.Testing
                     continue;
                 }
 
+                // A lift: board only while the deck waits at the bottom with time to spare, stand still in the middle on
+                // the way up, and walk off once it has stopped at the top.
+                if (wp.Ride && to.y > 0.6f)
+                {
+                    Lift lift = NearestLift(pos);
+                    if (lift != null)
+                    {
+                        _in.Sneak = false;
+                        _in.Sprint = false;
+                        _in.JumpHeld = false;
+                        Vector3 toMiddle = lift.DeckCentre - pos;
+                        toMiddle.y = 0f;
+                        if (_p.RidingLift == lift)
+                        {
+                            if (toMiddle.magnitude > 0.5f && lift.WaitLeftAtBottom() > 0f)
+                            {
+                                SetLook(Mathf.Atan2(toMiddle.x, toMiddle.z) * Mathf.Rad2Deg, -12f);
+                                _in.Move = new Vector2(0, 0.6f);
+                            }
+                            else
+                            {
+                                _in.Move = Vector2.zero;
+                            }
+                            yield return null;
+                            continue;
+                        }
+                        if (lift.WaitLeftAtBottom() < 1.2f)
+                        {
+                            _in.Move = Vector2.zero;
+                            yield return null;
+                            continue;
+                        }
+                        SetLook(Mathf.Atan2(toMiddle.x, toMiddle.z) * Mathf.Rad2Deg, -12f);
+                        _in.Move = new Vector2(0, 1f);
+                        yield return null;
+                        continue;
+                    }
+                }
+
                 // On a chain or rope below the top: hold jump to climb straight up, keeping to the chain's middle so
                 // the head does not catch on a ledge beside it.
                 if (wp.Climb && _p.Climbing && to.y > 0.3f)
@@ -917,7 +975,7 @@ namespace TheShift.Testing
                 // to a jump, since sneaking stops at the edge and a sneaking jump falls short.
                 // On ice, run flat out and never sneak: the slide needs the speed, and sneaking stops it at the gap.
                 // A drop leg steps off on purpose, and a climb hugs the chain, so neither sneaks.
-                _in.Sneak = NearEdge(pos) && !smallDropAhead && !wp.Jump && !wp.Slide && !wp.Drop && !wp.Climb;
+                _in.Sneak = NearEdge(pos) && !smallDropAhead && !wp.Jump && !wp.Slide && !wp.Drop && !wp.Climb && !wp.Ride;
                 _in.Sprint = (wp.Jump && to.y > -1.2f && horizontal > 1.5f) || wp.Slide;
                 _in.Move = new Vector2(0, 1);
                 jumpCooldown -= Time.deltaTime;
