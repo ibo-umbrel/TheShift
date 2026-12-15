@@ -54,6 +54,9 @@ namespace TheShift.World
                 case "BlossomClockTower":
                     steps = GenerateBlossomClockTower();
                     break;
+                case "WinterlightVillage":
+                    steps = GenerateWinterlightVillage();
+                    break;
                 case "ProvingGround":
                     steps = GenerateProvingGround();
                     break;

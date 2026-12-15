@@ -179,6 +179,18 @@ namespace TheShift.World
                 case TexLayer.Window: return Window(x, y);
                 case TexLayer.FlowerPink: return Flower(x, y, new Color(0.98f, 0.52f, 0.72f), new Color(0.98f, 0.86f, 0.4f), 431);
                 case TexLayer.FlowerLilac: return Flower(x, y, new Color(0.74f, 0.6f, 0.95f), new Color(0.96f, 0.95f, 0.88f), 432);
+                case TexLayer.LakeIce: return Opaque(LakeIce(x, y));
+                case TexLayer.SpruceLogSide: return Opaque(SpruceLogSide(x, y));
+                case TexLayer.SpruceLogTop: return Opaque(SpruceLogTop(x, y));
+                case TexLayer.SpruceLeaves: return Opaque(SpruceLeaves(x, y));
+                case TexLayer.Timber: return Opaque(Timber(x, y));
+                case TexLayer.RedCloth: return Opaque(Cloth(x, y, new Color(0.76f, 0.1f, 0.12f), 511));
+                case TexLayer.GreenCloth: return Opaque(Cloth(x, y, new Color(0.1f, 0.44f, 0.22f), 512));
+                case TexLayer.StringLights: return StringLights(x, y);
+                case TexLayer.GiftBox: return Opaque(GiftBox(x, y));
+                case TexLayer.CandyCane: return Opaque(CandyCane(x, y));
+                case TexLayer.Bauble: return Bauble(x, y);
+                case TexLayer.StarGold: return StarGold(x, y);
                 default: return new Color32(255, 0, 255, 0);
             }
         }
@@ -627,6 +639,173 @@ namespace TheShift.World
             float sheen = (x + y) % 9 == 0 ? 0.25f : 0f;
             var c = Color.Lerp(new Color(0.32f, 0.42f, 0.56f), new Color(0.95f, 0.78f, 0.5f), 0.25f + sheen);
             return Opaque(c, 0.35f);
+        }
+
+        // ---- winterlight village ----
+
+        /// <summary>Clear, polished lake ice: deep blue with long pale streaks where skates and sleds have run.</summary>
+        private static Color LakeIce(int x, int y)
+        {
+            var c = new Color(0.5f, 0.72f, 0.9f);
+            c = Shade(c, 0.88f + V(x, y, 8, 501) * 0.16f);
+            if ((x + y * 2 + Mathf.FloorToInt(V(x, y, 4, 502) * 3f)) % 9 == 0)
+            {
+                c = Color.Lerp(c, new Color(0.9f, 0.97f, 1f), 0.55f);
+            }
+            if (H(x, y, 503) > 0.96f)
+            {
+                c = Color.Lerp(c, Color.white, 0.7f);
+            }
+            if (V(x, y, 4, 504) < 0.15f)
+            {
+                c = Shade(c, 0.85f);
+            }
+            return c;
+        }
+
+        private static Color SpruceLogSide(int x, int y)
+        {
+            var c = new Color(0.28f, 0.19f, 0.13f);
+            c = Shade(c, 0.85f + H(x, 0, 505) * 0.25f + (V(x, y, 4, 506) - 0.5f) * 0.12f);
+            if ((x == 2 || x == 6 || x == 11 || x == 14) && H(x, y / 2, 507) > 0.3f)
+            {
+                c = Shade(c, 0.6f);
+            }
+            return c;
+        }
+
+        private static Color SpruceLogTop(int x, int y)
+        {
+            float dx = x - 7.5f;
+            float dy = y - 7.5f;
+            float r = Mathf.Sqrt(dx * dx + dy * dy);
+            if (r > 6.9f)
+            {
+                return SpruceLogSide(x, y);
+            }
+            var c = new Color(0.58f, 0.44f, 0.3f);
+            return Shade(c, 0.9f + Mathf.Sin(r * 2.4f + V(x, y, 4, 508) * 2f) * 0.08f);
+        }
+
+        /// <summary>Dark blue-green needles with a dusting of snow.</summary>
+        private static Color SpruceLeaves(int x, int y)
+        {
+            float blob = V(x, y, 4, 509) * 0.6f + V(x, y, 2, 510) * 0.4f;
+            Color c = blob > 0.6f ? new Color(0.3f, 0.58f, 0.38f) : (blob > 0.4f ? new Color(0.2f, 0.47f, 0.31f) : new Color(0.13f, 0.34f, 0.24f));
+            float h = H(x, y, 511);
+            if (h > 0.96f && blob > 0.62f)
+            {
+                c = new Color(0.88f, 0.93f, 0.98f);
+            }
+            if ((x + y) % 5 == 0 && h > 0.6f)
+            {
+                c = Shade(c, 1.2f);
+            }
+            return c;
+        }
+
+        /// <summary>Dark half-timbering: vertical boards with a cross beam.</summary>
+        private static Color Timber(int x, int y)
+        {
+            var c = new Color(0.36f, 0.23f, 0.15f);
+            c = Shade(c, 0.86f + H(x / 4, 0, 513) * 0.2f + (H(x, y, 514) - 0.5f) * 0.08f);
+            if (x % 4 == 0)
+            {
+                c = Shade(c, 0.65f);
+            }
+            if (y == 7 || y == 8)
+            {
+                c = new Color(0.24f, 0.15f, 0.1f);
+            }
+            return c;
+        }
+
+        /// <summary>A soft woven cloth.</summary>
+        private static Color Cloth(int x, int y, Color tint, int seed)
+        {
+            var c = Shade(tint, 0.9f + V(x, y, 8, seed) * 0.12f);
+            if ((x + y) % 2 == 0)
+            {
+                c = Shade(c, 1.06f);
+            }
+            if (H(x, y, seed + 1) > 0.97f)
+            {
+                c = Shade(c, 0.8f);
+            }
+            return c;
+        }
+
+        /// <summary>A dark wire looping across with coloured bulbs that glow.</summary>
+        private static Color32 StringLights(int x, int y)
+        {
+            var back = Shade(new Color(0.14f, 0.18f, 0.22f), 0.9f + H(x, y, 515) * 0.2f);
+            int wireY = 4 + Mathf.RoundToInt(Mathf.Sin(x * 0.4f) * 2f);
+            int wire2 = 11 + Mathf.RoundToInt(Mathf.Sin(x * 0.4f + 2f) * 2f);
+            if (y == wireY || y == wire2)
+            {
+                return Opaque(new Color(0.08f, 0.1f, 0.08f));
+            }
+            Color[] bulbs = { new Color(1f, 0.3f, 0.25f), new Color(0.4f, 1f, 0.45f), new Color(1f, 0.85f, 0.3f), new Color(0.4f, 0.6f, 1f) };
+            for (int i = 0; i < 4; i++)
+            {
+                int bx = 2 + i * 4;
+                int by = (i % 2 == 0 ? 4 + Mathf.RoundToInt(Mathf.Sin(bx * 0.4f) * 2f) : 11 + Mathf.RoundToInt(Mathf.Sin(bx * 0.4f + 2f) * 2f)) + 1;
+                if (Mathf.Abs(x - bx) <= 1 && y >= by && y <= by + 1)
+                {
+                    return Opaque(bulbs[i], 1f);
+                }
+            }
+            return Opaque(back);
+        }
+
+        /// <summary>A red parcel tied with a gold ribbon.</summary>
+        private static Color GiftBox(int x, int y)
+        {
+            if (x == 7 || x == 8 || y == 7 || y == 8)
+            {
+                return Shade(new Color(0.95f, 0.78f, 0.3f), 0.92f + H(x, y, 516) * 0.12f);
+            }
+            var c = Shade(new Color(0.8f, 0.14f, 0.16f), 0.9f + V(x, y, 8, 517) * 0.12f);
+            if ((x * 3 + y * 5) % 13 == 0)
+            {
+                c = Shade(c, 1.2f);
+            }
+            return c;
+        }
+
+        /// <summary>Diagonal red and white stripes.</summary>
+        private static Color CandyCane(int x, int y)
+        {
+            bool red = ((x + y) / 4) % 2 == 0;
+            var c = red ? new Color(0.85f, 0.1f, 0.14f) : new Color(0.97f, 0.95f, 0.93f);
+            return Shade(c, 0.94f + H(x, y, 518) * 0.08f);
+        }
+
+        /// <summary>A shiny red bauble face: shaded round towards its edges, with a bright highlight that catches the light.</summary>
+        private static Color32 Bauble(int x, int y)
+        {
+            float cx = x - 7.5f;
+            float cy = y - 7.5f;
+            float round = Mathf.Clamp01(Mathf.Sqrt(cx * cx + cy * cy) / 10.6f);
+            var c = Shade(new Color(0.86f, 0.14f, 0.2f), 1.1f - round * 0.45f + (y / 15f) * 0.12f);
+            float gx = x - 5f;
+            float gy = y - 10f;
+            if (gx * gx + gy * gy < 4f)
+            {
+                return Opaque(Color.Lerp(c, Color.white, 0.8f), 0.6f);
+            }
+            return Opaque(c, 0.12f);
+        }
+
+        /// <summary>Hammered gold that glows: the star on the tree.</summary>
+        private static Color32 StarGold(int x, int y)
+        {
+            var c = Shade(new Color(1f, 0.82f, 0.36f), 0.85f + V(x, y, 4, 519) * 0.25f);
+            if (H(x, y, 520) > 0.9f)
+            {
+                c = new Color(1f, 0.96f, 0.8f);
+            }
+            return Opaque(c, 0.9f);
         }
 
         private static Color32 LanternSide(int x, int y)

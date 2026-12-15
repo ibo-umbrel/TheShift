@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -629,18 +630,35 @@ namespace TheShift.World
             return best;
         }
 
-        /// <summary>
-        /// A painted cottage: a rosestone footing, plaster walls between blossom-wood corner posts, four-pane
-        /// windows, a plank door under a white lintel, a stepped gable roof with overhangs and a stone chimney,
-        /// flowers along the front and a lantern by the door.
-        /// </summary>
+        /// <summary>What a cottage stands on and is trimmed with, so each level can give its houses its own look.</summary>
+        private sealed class CottageStyle
+        {
+            public Func<int, int, int> Ground;
+            public BlockType Footing;
+            public BlockType Post;
+            public BlockType Trim;
+            /// <summary>The floor's height, or null to use the ground under the middle of the lot.</summary>
+            public int? Floor;
+        }
+
         private void BuildCottage(RectInt lot, BlockType wall, BlockType roof, bool doorSouth, int index)
+        {
+            var style = new CottageStyle { Ground = ValleyGround, Footing = BlockType.Rosestone, Post = BlockType.BlossomLog, Trim = BlockType.WhiteTrim };
+            BuildCottage(lot, wall, roof, doorSouth, index, style);
+        }
+
+        /// <summary>
+        /// A cottage: a stone footing, walls between wooden corner posts, four-pane windows, a plank door under a
+        /// lintel, a stepped gable roof with overhangs and a stone chimney, flowers along the front (on grass or petal
+        /// turf) and a lantern by the door. The ridge runs along the lot's longer side.
+        /// </summary>
+        private void BuildCottage(RectInt lot, BlockType wall, BlockType roof, bool doorSouth, int index, CottageStyle style)
         {
             int x0 = lot.xMin;
             int x1 = lot.xMax - 1;
             int z0 = lot.yMin;
             int z1 = lot.yMax - 1;
-            int floor = ValleyGround(x0 + lot.width / 2, z0 + lot.height / 2);
+            int floor = style.Floor ?? style.Ground(x0 + lot.width / 2, z0 + lot.height / 2);
             for (int x = x0 - 1; x <= x1 + 1; x++)
             {
                 for (int z = z0 - 1; z <= z1 + 1; z++)
@@ -652,10 +670,10 @@ namespace TheShift.World
             {
                 for (int z = z0; z <= z1; z++)
                 {
-                    int ground = ValleyGround(x, z);
+                    int ground = style.Ground(x, z);
                     for (int y = Mathf.Min(ground, floor) - 2; y <= floor; y++)
                     {
-                        Put(x, y, z, y == floor ? BlockType.Planks : BlockType.Rosestone);
+                        Put(x, y, z, y == floor ? BlockType.Planks : style.Footing);
                     }
                     for (int y = floor + 1; y <= floor + 12; y++)
                     {
@@ -669,7 +687,7 @@ namespace TheShift.World
                     }
                     for (int y = floor + 1; y <= floor + 4; y++)
                     {
-                        BlockType b = edgeX && edgeZ ? BlockType.BlossomLog : (y == floor + 1 ? BlockType.Rosestone : wall);
+                        BlockType b = edgeX && edgeZ ? style.Post : (y == floor + 1 ? style.Footing : wall);
                         Put(x, y, z, b);
                     }
                 }
@@ -703,20 +721,20 @@ namespace TheShift.World
             int doorX = (x0 + x1) / 2;
             Put(doorX, floor + 1, doorZ, BlockType.Planks);
             Put(doorX, floor + 2, doorZ, BlockType.Planks);
-            Put(doorX, floor + 3, doorZ, BlockType.WhiteTrim);
+            Put(doorX, floor + 3, doorZ, style.Trim);
             if (alongX)
             {
                 Put(doorX - 1, wy, doorZ, wall);
                 Put(doorX + 1, wy, doorZ, wall);
             }
-            PutLanternPost(doorX + 2, floor + 1, outZ, 1, BlockType.WhiteTrim);
+            PutLanternPost(doorX + 2, floor + 1, outZ, 1, style.Trim);
             for (int x = x0; x <= x1; x++)
             {
                 if (x == doorX || x == doorX + 2)
                 {
                     continue;
                 }
-                int ground = ValleyGround(x, outZ);
+                int ground = style.Ground(x, outZ);
                 if (_v.Get(x, ground, outZ) == BlockType.BlossomTurf || _v.Get(x, ground, outZ) == BlockType.Grass)
                 {
                     Put(x, ground + 1, outZ, (x + index) % 2 == 0 ? BlockType.FlowerPink : BlockType.FlowerLilac);

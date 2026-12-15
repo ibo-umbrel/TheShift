@@ -7,7 +7,8 @@ namespace TheShift.Player
 {
     /// <summary>
     /// First-person movement against the voxel grid: walking, jumping with coyote time and buffering,
-    /// automatic one-block step-ups, careful edge walking while sneaking, swimming, and camera feel.
+    /// automatic one-block step-ups, careful edge walking while sneaking, swimming, sliding on slippery ice, and camera
+    /// feel.
     /// </summary>
     public sealed class PlayerController : MonoBehaviour
     {
@@ -22,6 +23,8 @@ namespace TheShift.Player
         public float Pitch;
         public bool Grounded { get; private set; }
         public bool InWater { get; private set; }
+        /// <summary>Standing on slippery ice: slow to speed up, slow to stop, and a faster top speed.</summary>
+        public bool OnIce { get; private set; }
         public bool MovementEnabled { get; set; }
         public bool LookEnabled { get; set; }
         public float ExtraFov { get; set; }
@@ -161,10 +164,21 @@ namespace TheShift.Player
                 speed *= 0.6f;
             }
 
+            OnIce = Grounded && !InWater && SlipperyUnder(pos);
+            if (OnIce)
+            {
+                speed *= GameConfig.IceSpeedFactor;
+            }
+
             Quaternion yawRot = Quaternion.Euler(0, Yaw, 0);
             Vector3 wish = (yawRot * new Vector3(move.x, 0, move.y)) * speed;
             Vector3 horizontal = new Vector3(Velocity.x, 0, Velocity.z);
-            float accel = Grounded ? GameConfig.GroundAcceleration : GameConfig.AirAcceleration;
+            float accel = Grounded ? (OnIce ? GameConfig.IceAcceleration : GameConfig.GroundAcceleration) : GameConfig.AirAcceleration;
+            if (!Grounded && !InWater && wish.sqrMagnitude > 0.01f && horizontal.sqrMagnitude > wish.sqrMagnitude)
+            {
+                // In the air a run-up faster than the player could reach on foot (from ice) is kept: steering only.
+                wish = wish.normalized * horizontal.magnitude;
+            }
             horizontal = Vector3.MoveTowards(horizontal, wish, accel * dt);
             Velocity.x = horizontal.x;
             Velocity.z = horizontal.z;
@@ -291,6 +305,32 @@ namespace TheShift.Player
                         {
                             return true;
                         }
+                    }
+                }
+            }
+            return false;
+        }
+
+        /// <summary>True when the block under the middle of the feet is slippery, or, at an edge, any block underfoot is.</summary>
+        private bool SlipperyUnder(Vector3 feet)
+        {
+            int y = Mathf.FloorToInt(feet.y - 0.05f);
+            BlockType centre = _world.GetBlock(new Vector3Int(Mathf.FloorToInt(feet.x), y, Mathf.FloorToInt(feet.z)));
+            if (Blocks.IsSolid(centre))
+            {
+                return Blocks.IsSlippery(centre);
+            }
+            int x0 = Mathf.FloorToInt(feet.x - HalfWidth + 0.05f);
+            int x1 = Mathf.FloorToInt(feet.x + HalfWidth - 0.05f);
+            int z0 = Mathf.FloorToInt(feet.z - HalfWidth + 0.05f);
+            int z1 = Mathf.FloorToInt(feet.z + HalfWidth - 0.05f);
+            for (int x = x0; x <= x1; x++)
+            {
+                for (int z = z0; z <= z1; z++)
+                {
+                    if (Blocks.IsSlippery(_world.GetBlock(new Vector3Int(x, y, z))))
+                    {
+                        return true;
                     }
                 }
             }

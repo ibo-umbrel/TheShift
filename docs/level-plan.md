@@ -9,8 +9,8 @@ The climb is planned as five levels, each starting on the summit of the one befo
 | --- | --- | --- |
 | 1 | Sunset meadows | Built |
 | 2 | The blossom clock tower | Built |
-| 3 | Winterlight village (Christmas) | Planned, next to build |
-| 4 | The giant archway | Planned |
+| 3 | Winterlight village (Christmas) | Built |
+| 4 | The giant archway | Planned, next to build |
 | 5 | The glass garden | Planned |
 
 The level select popup shows all five; planned levels read "Coming soon" until they are in the level catalog.
@@ -74,7 +74,7 @@ references in `reference/concept/levels/002/refs/sources.md`):
 - Not built from the plan yet: vines and trellises, a clock room inside the tower, the weather vane, butterflies and
   falling petals, pink tufts.
 
-## Level 3: Winterlight village (Christmas)
+## Level 3: Winterlight village (Christmas) (built)
 
 **Idea.** A snowy Christmas night: a village in the snow lit with warm windows and string lights, a frozen lake, and
 a huge decorated Christmas tree as the summit, under an aurora.
@@ -95,6 +95,30 @@ a huge decorated Christmas tree as the summit, under an aurora.
 - **Sky:** new `Aurora` preset: clear night from the start, stars, green aurora; or the existing `Frost` dusk turning
   to night.
 - **Life:** falling snow, glowing windows, chimney smoke, sleigh bells in the sound.
+
+**As built** (`WorldGenerator.WinterlightVillage.cs`, concept boards in `reference/concept/levels/003/`, web
+references in `reference/concept/levels/003/refs/sources.md`):
+
+- A plank bridge with string-lit rails runs east from the clock tower's top balcony to a snowy plateau about 150
+  blocks across: snow over basalt with ice seams, drifts, spruce woods and lantern posts.
+- The mirror lake: slippery lake ice crossed south to north, with three channels of open water 4 blocks wide. A
+  run-up on the ice clears them; from snow they are further than a safe jump. Falling in means a swim to the edge.
+- The village of Winterlight: timber, pale brick and stone houses with snowy roofs and lit windows, a square with a
+  decorated fir, lanterns, candy-cane posts and four market stalls. A stair climbs onto a row of four houses whose
+  ridges step up a block each, crossed by 2 m hops.
+- A lit sky walk leads to the timber scaffold beside the snowman house on its hill (three balls of snow, coal eyes
+  and buttons, a carrot nose, stick arms, a top hat, a door and windows). Three switchback flights climb to a
+  walkway, and an ice chute slides back down to a platform at the foot of the Christmas tree.
+- The Christmas tree: a spruce cone 47 blocks high hung with baubles and string lights, with parcels round its
+  foot. A red and green garland ribbon winds up round it nearly twice, a block higher every twelfth of a turn, to the
+  deck on its cut top with the beacon. A glowing gold star floats above.
+- Ice is a new movement for the whole game: on lake ice (`Slippery` blocks) the player speeds up and slows down
+  slowly and reaches 1.35 times the normal speed, and a jump keeps that speed in the air. Route legs on ice are
+  marked `Slide`; WorldCheck gives slide jumps limits 1.35 times the normal ones, and the autopilot sprints them.
+- New blocks: lake ice, spruce log and leaves, timber, red and green cloth, string lights, gift box, candy cane,
+  bauble, star gold. Sky: the existing `Frost` preset, starting at dusk (0.42) and turning to an aurora night.
+- Not built from the plan yet: a new `Aurora` sky preset, falling snow, chimney smoke, sleigh bells, a sleigh path
+  or rope line to the tree (a chute and a garland do that part).
 
 ## Level 4: The giant archway
 
@@ -138,7 +162,7 @@ greenhouse with a jungle inside. The summit is the top of the glass dome.
 | Shapes | Round islands, cliffs | Square tower, round tree crowns | Pitched roofs, a cone tree | One huge curve, hanging boxes | Domes, walls, a ring |
 | Materials | Grass, dirt, stone, wood | Pink plaster, blossom, slate | Snow, ice, spruce, lights | Red rock, moss, dark wood | Roof tile, glass, iron |
 | Palette | Warm green and gold | Pastel pink and cream | White, red, green, gold | Rust and teal | Orange, glass blue, jungle green |
-| Sky | `Sunset` | `Blossom` | `Aurora` or `Frost` | `Highsun` | `Mist` |
+| Sky | `Sunset` | `Blossom` | `Frost` | `Highsun` | `Mist` |
 | Silhouette | Islands in a rough line | One tall thin tower | A cone tree and a snowman | A wide arch | A low city and a dome |
 | Layout | Island to island | Valley, then straight up | Lake, village, tree spiral | Up, across, down, up | Rooftops, then inside up |
 | Challenge | Build | Climb | Ice sliding | Drops and ropes | Timing, moving parts |
@@ -146,7 +170,7 @@ greenhouse with a jungle inside. The summit is the top of the glass dome.
 ## Order of work
 
 1. Level 2: web references, concept boards, new blocks (pink plaster, blossom leaves, slate, flowers), the `Blossom`
-   sky, the generator, then the tests in the playbook.
-2. Level 3: slippery ice movement first, then the level as above.
+   sky, the generator, then the tests in the playbook (done).
+2. Level 3: slippery ice movement first, then the level as above (done).
 3. Level 4: ropes, chains and ladders first, then the level.
 4. Level 5: moving parts (lifts) first, then the level.

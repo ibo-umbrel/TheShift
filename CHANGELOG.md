@@ -4,7 +4,7 @@ All notable changes to The Shift. The newest version is at the top.
 
 ## Unreleased
 
-**New: level 2, the blossom clock tower, and a level select**
+**New: levels 2 and 3, the blossom clock tower and Winterlight village, and a level select**
 
 - **Level 2, the blossom clock tower.** From level 1's summit an arched bridge and three petal stones lead onto a
   wide floating valley of cherry blossom trees and flower meadows, with a stream that pours off its edge and the
@@ -13,6 +13,13 @@ All notable changes to The Shift. The newest version is at the top.
   turrets on top. This level is about climbing, with a few short jumps; no building is needed. New blocks (petal
   turf, rosestone, blossom wood and leaves, pink and lilac plaster, white trim, slate, rose tiles, windows, two
   flowers) and a new pink and blue morning sky.
+- **Level 3, Winterlight village.** From the top of the clock tower a lantern-lit bridge leads to a snowy plateau
+  at dusk. Slide across the frozen lake and jump its three channels of open water, cross the village of Winterlight
+  and its Christmas market, hop along a row of snowy roofs, climb the scaffold beside the giant snowman house, ride
+  the ice chute down and follow the garland up the giant Christmas tree to the beacon under its star. New blocks
+  (lake ice, spruce, timber, red and green cloth, string lights, gift boxes, candy canes, baubles, star gold).
+- **Ice.** Lake ice is slippery: you speed up and slow down slowly on it and run a third faster, and a jump keeps
+  that speed, so a run-up on the ice jumps further. Letting go of sprint in mid-air no longer slows a jump down.
 
 - **Level select.** "Begin the climb" now opens a popup with the five planned levels. Levels you have reached can be
   started; later levels show as locked, and levels not built yet as "Coming soon". The highest level reached is

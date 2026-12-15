@@ -33,6 +33,10 @@ namespace TheShift
         public const float TerminalVelocity = 56f;
         public const float GroundAcceleration = 60f;
         public const float AirAcceleration = 18f;
+        /// <summary>On slippery ice the player speeds up and slows down this slowly (m/s²), so they slide.</summary>
+        public const float IceAcceleration = 6f;
+        /// <summary>Top speed on slippery ice, as a multiple of the normal speed: a run-up on ice jumps further.</summary>
+        public const float IceSpeedFactor = 1.35f;
         public const float CoyoteTime = 0.12f;
         public const float JumpBufferTime = 0.14f;
         public const float MouseSensitivity = 0.11f;

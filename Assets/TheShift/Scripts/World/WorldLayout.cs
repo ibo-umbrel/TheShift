@@ -56,6 +56,11 @@ namespace TheShift.World
         public bool StockUp;
         /// <summary>There is a gap on the way to this waypoint that is meant to be jumped, not bridged.</summary>
         public bool Jump;
+        /// <summary>
+        /// The way to this waypoint is on slippery ice: run it at full speed and keep the momentum. With Jump, the gap
+        /// is meant to be cleared with an ice run-up, longer than a jump from normal ground could reach.
+        /// </summary>
+        public bool Slide;
 
         public RouteWaypoint(Vector3 position, bool allowBuild, string label, bool stockUp = false)
         {

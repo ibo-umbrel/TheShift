@@ -31,6 +31,22 @@
       "dayLengthSeconds": 600,
       "startTimeOfDay": 0,
       "challenge": "Climb: hop the petal stones, wind up the great tree's stair and the clock tower's outside steps, and jump the golden ledges past the clock."
+    },
+    {
+      "number": 3,
+      "name": "Winterlight village",
+      "subtitle": "Across the frozen lake and over the rooftops to the star",
+      "generator": "WinterlightVillage",
+      "conceptFolder": "reference/concept/levels/003",
+      "regionSize": { "x": 224, "y": 192, "z": 224 },
+      "chunkSize": 32,
+      "start": { "x": 24.5, "y": 41.02, "z": 40.5 },
+      "summit": { "x": 176.0, "y": 91.0, "z": 100.0 },
+      "finish": { "x": 169.5, "y": 91.02, "z": 102.5 },
+      "sky": "Frost",
+      "dayLengthSeconds": 900,
+      "startTimeOfDay": 0.42,
+      "challenge": "Slide: run on the lake ice to jump the open water, hop the snowy roofs, ride the ice chute and follow the garland up the Christmas tree."
     }
   ]
 }

@@ -114,14 +114,16 @@ sky, silhouette, layout, challenge), and make each row different from every earl
 first: if the black outline could be mistaken for a grey one, change the shape before anything else. A new sky needs
 a new preset in `DayNightCycle` (the `_presets` table).
 
-Each level is built around one main skill. Used so far: **build** (level 1), **climbing** (level 2). The plan gives each later level its
+Each level is built around one main skill. Used so far: **build** (level 1), **climbing** (level 2), **ice sliding** (level 3). The plan gives each later level its
 own: tower climbing, sliding on ice, drops and rope crossings, timing with moving parts. A level may mix skills but
 must have a different main one, and WorldCheck compares the mix of route legs (section 8).
 
 The player's physics, so you can size gaps (from `GameConfig`): walk 4.6 m/s, sprint 6.6 m/s, jump 8.4 m/s,
 gravity 26 m/s². WorldCheck's limits for a route jump: at most **3.4 m** across on the flat, **2.6 m** up across a
 gap, **3.0 m** across when dropping. Keep the hardest jumps a little under these, and mark each jump leg in the
-route as `Jump` (`RouteWaypoint.Jump`) so the checks and the autopilot treat it as one. A new movement (ice
+route as `Jump` (`RouteWaypoint.Jump`) so the checks and the autopilot treat it as one. Legs on slippery ice are
+marked `Slide` (`RouteWaypoint.Slide`); a leg with both is a slide jump, made from an ice run-up, and its limits are
+the ones above times `GameConfig.IceSpeedFactor` (1.35). A new movement (ice
 sliding, ladders, ropes, moving platforms) needs its code in the player controller, the autopilot and the world
 check before the level that depends on it.
 

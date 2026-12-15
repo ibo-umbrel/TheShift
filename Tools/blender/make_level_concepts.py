@@ -17,7 +17,8 @@ Level 1 already had painted concept art (references/concept): its overview and l
 images to PNG, and its silhouette, palette and maneuver plan are drawn here like every later level's.
 The level numbers below mirror the level catalog (Assets/TheShift/Resources/Levels/LevelCatalog.json) and the
 generators (WorldGenerator.cs and one WorldGenerator.<Name>.cs per later level); see docs/level-playbook.md for the
-workflow. Level 2's overview and landmark are rendered from blocky stand-ins built from its generator's numbers.
+workflow. Level 2's and level 3's overviews and landmarks are rendered from blocky stand-ins built from their
+generators' numbers.
 Each new level adds its PALETTES entry, a draw_lN silhouette, a maneuver plan branch and its overview and
 landmark renders here.
 """
@@ -71,6 +72,32 @@ def l2_world(x, z, y):
     return x + ox, z + oz, y + oy
 
 
+L3_ORIGIN = (248, 174, 182)
+
+
+def level3_parts():
+    """Level 3, from WorldGenerator.WinterlightVillage.cs, in level 3's own block coordinates (add L3_ORIGIN)."""
+    return {
+        "bridge": (30, 53, 38, 40),                  # from x, to x, z, floor
+        "lobes": [(64, 44, 13), (86, 68, 27), (142, 122, 66)],   # centre x, z, radius
+        "ground": 40,
+        "lake": (86, 68, 16, 18),                    # centre x, z, radius x, radius z
+        "channels": [58, 68, 78],                    # each 4 blocks along z
+        "square": (108.5, 98.5),
+        "roof_row": (127, 7, [104, 116, 128, 140], 8, 130),   # x0, width, z0 of each house, length, ridge x
+        "scaffold": (164, 169, 140, 151, 52, 76),     # x0, x1, z0, z1, base, top
+        "snowman": (152.5, 152.5, 46),               # x, z, hill top
+        "chute": (175, 177, 149, 114, 76, 66),        # x0, x1, top z, bottom z, top y, bottom y
+        "tree": (176.5, 100.5, 43, 14, 91),           # x, z, cone base, base radius, deck
+        "finish": (169.5, 102.5, 91),
+    }
+
+
+def l3_world(x, z, y):
+    ox, oy, oz = L3_ORIGIN
+    return x + ox, z + oz, y + oy
+
+
 PALETTES = {
     1: {
         "title": "Level 1 · Sunset meadows",
@@ -89,6 +116,15 @@ PALETTES = {
                    ("Window", (1.0, 0.86, 0.6))],
         "preset": "Blossom",
         "sky": [("zenith", "#6E9BD6"), ("horizon", "#FFC9D6"), ("low", "#F7B7C8"), ("sun", "#FFE8D0"), ("night", "#05061A")],
+    },
+    3: {
+        "title": "Level 3 · Winterlight village",
+        "blocks": [("Snow", (0.92, 0.95, 0.98)), ("Lake ice", (0.5, 0.72, 0.9)), ("Basalt", (0.22, 0.23, 0.27)),
+                   ("Spruce leaves", (0.2, 0.47, 0.31)), ("Spruce log", (0.28, 0.19, 0.13)), ("Timber", (0.36, 0.23, 0.15)),
+                   ("Red cloth", (0.76, 0.1, 0.12)), ("Green cloth", (0.1, 0.44, 0.22)), ("String lights", (1.0, 0.85, 0.3)),
+                   ("Star gold", (1.0, 0.82, 0.36))],
+        "preset": "Frost",
+        "sky": [("zenith", "#273F80"), ("horizon", "#8FB3D1"), ("low", "#5C7BA0"), ("sun", "#C9D6E8"), ("night", "#020812")],
     },
 }
 
@@ -279,12 +315,12 @@ def silhouette_board(level, out):
     o = bpy.context.object
     o.scale = (156, 76, 1)
     o.data.materials.append(sky)
-    scale = 0.36
-    # Shift so the drawing fits: x from about 20 to 380 world units maps across the board.
+    scale = 0.29
+    # Shift so the drawing fits: x from about 20 to 470 world units maps across the board, y from about 60 to 290.
     def px(x):
-        return (x - 200) * scale
+        return (x - 245) * scale
     def py(y):
-        return (y - 132) * scale
+        return (y - 173) * scale - 1
 
     def draw_l1(mat, z):
         for name, x, zz, top, r, depth in level1_islands():
@@ -321,8 +357,41 @@ def silhouette_board(level, out):
             quad(t - 1.5, t + 1.5, top, top + 7)
             poly([(*w(t - 2.5, top + 7), z), (*w(t + 2.5, top + 7), z), (*w(t, top + 14), z)], mat)
 
+    def draw_l3(mat, z):
+        parts = level3_parts()
+        def w(x, y):
+            wx, _, wy = l3_world(x, 0, y)
+            return px(wx), py(wy)
+        def quad(x0, x1, y0, y1):
+            a, b = w(x0, y0), w(x1, y1)
+            poly([(a[0], a[1], z), (b[0], a[1], z), (b[0], b[1], z), (a[0], b[1], z)], mat)
+        def ball(x, y, r):
+            poly([(*w(x + math.cos(a) * r, y + math.sin(a) * r), z) for a in (i * math.pi / 10 for i in range(20))], mat)
+        g = parts["ground"]
+        x0, x1, _, floor = parts["bridge"]
+        quad(x0, x1, floor - 1, floor + 1)
+        poly([(*w(51, g), z), (*w(208, g), z), (*w(192, g - 18), z), (*w(150, g - 36), z), (*w(100, g - 30), z), (*w(62, g - 14), z)], mat)
+        rx, width, zs, length, ridge = parts["roof_row"]
+        for i in range(len(zs)):
+            quad(rx, rx + width, g, g + i + 5)
+            poly([(*w(rx - 1, g + i + 5), z), (*w(rx + width + 1, g + i + 5), z), (*w(ridge + 0.5, g + i + 10), z)], mat)
+        sx, _, hill = parts["snowman"]
+        ball(sx, hill + 8, 9)
+        ball(sx, hill + 20, 6.5)
+        ball(sx, hill + 30, 4.5)
+        quad(sx - 6, sx + 6, hill + 34, hill + 35)
+        quad(sx - 3.6, sx + 3.6, hill + 35, hill + 41)
+        a0, a1, _, _, base, top = parts["scaffold"]
+        quad(a0, a1, base - 1, top + 3)
+        tx, _, cone, radius, deck = parts["tree"]
+        poly([(*w(tx - radius, cone), z), (*w(tx + radius, cone), z), (*w(tx, cone + 56), z)], mat)
+        quad(tx - 1.5, tx + 1.5, g, cone)
+        quad(tx - 5.2, tx + 5.2, deck - 1, deck)
+        star = [(tx + math.sin(i * math.pi / 5) * (6 if i % 2 == 0 else 2.6), deck + 14 + math.cos(i * math.pi / 5) * (6 if i % 2 == 0 else 2.6)) for i in range(10)]
+        poly([(*w(x, y), z) for x, y in star], mat)
+
     # Add a draw_lN for each new level, drawn from the same numbers as its generator.
-    drawers = {1: draw_l1, 2: draw_l2}
+    drawers = {1: draw_l1, 2: draw_l2, 3: draw_l3}
     for earlier in range(1, level):
         drawers[earlier](grey, 0.0)
     drawers[level](black, 0.1)
@@ -404,6 +473,53 @@ def maneuver_board(level, out):
         text(f"Clock tower  stair {deck} to 99, ledges, terrace {top}", *q(wx + 2, wz + 12), 1, 1.6, cream)
         text("Blue: jumps (2 m gaps, +1 rise).  Grey: walks.  Orange: winding stairs, climbed on foot.", 0, -34, 1, 2.0, cream)
         text("No building needed: the climb is stairs and short hops, 66 blocks up from the bridge.", 0, -38, 1, 2.0, cream)
+    elif level == 3:
+        parts = level3_parts()
+        slide = material("Slide", (0.75, 0.95, 1.0), flat=True)
+        ice = material("Ice", (0.5, 0.72, 0.9), flat=True)
+        water = material("Open water", (0.12, 0.25, 0.5), flat=True)
+        s = 0.34
+        def q(x, z):
+            return (x - 116) * s, (z - 114) * s - 2
+        for x, z, r in parts["lobes"]:
+            disc(*q(x, z), r * s, island)
+        lx, lz, rx, rz = parts["lake"]
+        bpy.ops.mesh.primitive_circle_add(vertices=32, radius=1, fill_type="NGON", location=(*q(lx, lz), 0.02))
+        bpy.context.object.scale = (rx * s, rz * s, 1)
+        bpy.context.object.data.materials.append(ice)
+        for c in parts["channels"]:
+            line(q(lx - rx + 1, c + 2), q(lx + rx - 1, c + 2), water, 4 * s)
+        text("Mirror lake  ice, 3 channels of open water", *q(lx - 34, lz), 1, 1.6, cream)
+        x0, x1, bz, _ = parts["bridge"]
+        line(q(x0, bz + 1), q(x1, bz + 1), walk, 0.9)
+        line(q(x1, bz + 1), q(86.5, 46.5), walk, 0.7)
+        line(q(86.5, 46.5), q(86.5, 89.5), slide, 0.9)
+        for c in parts["channels"]:
+            disc(*q(86.5, c + 2), 0.9, jump)
+        route = [q(86.5, 89.5), q(100.5, 96.5), q(130.5, 92.5), q(130.5, 103)]
+        for a, b in zip(route, route[1:]):
+            line(a, b, walk, 0.7)
+        disc(*q(*parts["square"]), 6.5 * s, walk)
+        rxx, width, zs, length, ridge = parts["roof_row"]
+        for i, z0 in enumerate(zs):
+            line(q(ridge + 0.5, z0 - 1), q(ridge + 0.5, z0 + length), walk, 1.0)
+            if i > 0:
+                disc(*q(ridge + 0.5, z0 - 2), 0.8, jump)
+        text("Roof ridges  +1 each, 2 m gaps", *q(ridge - 30, 126), 1, 1.6, cream)
+        a0, a1, z0, z1, base, top = parts["scaffold"]
+        line(q(ridge + 0.5, 141), q(a0, 141), walk, 0.7)
+        disc(*q((a0 + a1) / 2, (z0 + z1) / 2), 5 * s, build)
+        disc(*q(parts["snowman"][0], parts["snowman"][1]), 9 * s, island)
+        text(f"Scaffold  stairs {base} to {top}", *q(a0 + 2, z1 + 10), 1, 1.6, cream)
+        c0, c1, ct, cb, cy0, cy1 = parts["chute"]
+        line(q(a1, 151), q(c1, 151), walk, 0.7)
+        line(q(176, ct), q(176, cb), slide, 0.9)
+        text(f"Ice chute  {cy0} down to {cy1}", *q(c1 + 18, 132), 1, 1.6, cream)
+        tx, tz, cone, radius, deck = parts["tree"]
+        disc(*q(tx, tz), radius * s, build)
+        text(f"Christmas tree  garland 65 to {deck - 1}", *q(tx, tz - radius - 6), 1, 1.6, cream)
+        text("Pale blue: slides on ice (run-up jumps over the water in dark blue).  Blue: jumps.  Grey: walks.", 0, -34, 1, 2.0, cream)
+        text("Orange: stairs climbed on foot (scaffold, garland).  No building needed.", 0, -38, 1, 2.0, cream)
     render(scene, out)
 
 
@@ -508,6 +624,128 @@ def l2_landmark(out):
     render(scene, out)
 
 
+# ---------------------------------------------------------------- level 3 renders
+
+def build_winterlight_village():
+    """Blocky stand-ins for level 3's plateau, lake, village, snowman, scaffold, chute and tree, in level 3's coordinates."""
+    parts = level3_parts()
+    blocks = dict(PALETTES[3]["blocks"])
+    snow = material("Snow", blocks["Snow"])
+    ice = material("Lake ice", blocks["Lake ice"], roughness=0.15)
+    basalt = material("Basalt", blocks["Basalt"])
+    needles = material("Spruce leaves", blocks["Spruce leaves"])
+    log = material("Spruce log", blocks["Spruce log"])
+    timber = material("Timber", blocks["Timber"])
+    red = material("Red cloth", blocks["Red cloth"])
+    green = material("Green cloth", blocks["Green cloth"])
+    lights = material("String lights", blocks["String lights"], emission=2.0)
+    gold = material("Star gold", blocks["Star gold"], emission=3.0)
+    water = material("Water", (0.12, 0.25, 0.5), roughness=0.1)
+    coal = material("Coal", (0.08, 0.08, 0.1))
+    g = parts["ground"]
+    for x, z, r in parts["lobes"]:
+        cylinder(x, z, g + 1, r, 1, snow, verts=48)
+        cylinder(x, z, g, r * 0.98, 4 + r * 0.55, basalt, verts=48, taper=0.85)
+    x0, x1, bz, floor = parts["bridge"]
+    box(x0, x1 + 1, bz, bz + 2, floor, floor + 1, timber)
+    box(x0, x1 + 1, bz - 1, bz, floor + 1, floor + 1.4, lights)
+    box(x0, x1 + 1, bz + 2, bz + 3, floor + 1, floor + 1.4, lights)
+    lx, lz, rx, rz = parts["lake"]
+    bpy.ops.mesh.primitive_cylinder_add(vertices=40, radius=1, depth=0.2, location=to_blender(lx + 0.5, lz + 0.5, g + 1.02))
+    bpy.context.object.scale = (rx, rz, 1)
+    bpy.context.object.data.materials.append(ice)
+    for c in parts["channels"]:
+        half = rx * math.sqrt(max(0.0, 1 - ((c + 2 - lz) / rz) ** 2))
+        box(lx - half, lx + half + 1, c, c + 4, g + 0.9, g + 1.08, water)
+    rxx, width, zs, length, ridge = parts["roof_row"]
+    houses = [(rxx, z0, width, length, g + i) for i, z0 in enumerate(zs)]
+    houses += [(112, 106, 7, 6, g), (100, 108, 6, 7, g), (116, 82, 7, 6, g), (104, 76, 6, 7, g), (142, 104, 6, 7, g), (110, 120, 7, 6, g), (142, 118, 7, 6, g)]
+    for i, (hx, hz, w, d, floor) in enumerate(houses):
+        box(hx, hx + w, hz, hz + d, floor, floor + 5, timber if i % 2 == 0 else basalt)
+        bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=1, radius2=0, depth=1, location=to_blender(hx + w / 2, hz + d / 2, floor + 7.5))
+        o = bpy.context.object
+        o.rotation_euler = (0, 0, math.pi / 4)
+        o.scale = ((w + 2) * 0.72, (d + 2) * 0.72, 5)
+        o.data.materials.append(snow)
+    sx, sz, hill = parts["snowman"]
+    for y, r in ((hill + 8, 9), (hill + 20, 6.5), (hill + 30, 4.5)):
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=r, location=to_blender(sx, sz, y))
+        bpy.context.object.data.materials.append(snow)
+    cylinder(sx, sz, hill + 35, 5.8, 1, coal, verts=24)
+    cylinder(sx, sz, hill + 42, 3.6, 7, coal, verts=24, cap=red)
+    bpy.ops.mesh.primitive_cone_add(vertices=8, radius1=0.8, radius2=0, depth=4, location=to_blender(sx, sz - 6, hill + 30))
+    bpy.context.object.rotation_euler = (math.pi / 2, 0, 0)
+    bpy.context.object.data.materials.append(material("Carrot", (0.9, 0.5, 0.15)))
+    a0, a1, z0, z1, base, top = parts["scaffold"]
+    for y in range(base, top + 1, 8):
+        box(a0, a1, z0, z1, y - 0.5, y, timber)
+    for x in (a0, a1 - 1):
+        for z in (z0, z1 - 1):
+            box(x, x + 1, z, z + 1, g, top + 3, log)
+    box(a1, 178, 150, 152, top - 0.5, top, timber)
+    c0, c1, ct, cb, cy0, cy1 = parts["chute"]
+    steps = 12
+    for i in range(steps):
+        za = ct - (ct - cb) * i / steps
+        zb = ct - (ct - cb) * (i + 1) / steps
+        y = cy0 - (cy0 - cy1) * (i + 0.5) / steps
+        box(c0, c1 + 1, zb, za, y - 0.6, y, ice)
+        box(c0 - 1, c0, zb, za, y - 0.6, y + 1, snow)
+        box(c1 + 1, c1 + 2, zb, za, y - 0.6, y + 1, snow)
+    tx, tz, cone, radius, deck = parts["tree"]
+    box(tx - 6, tx + 6, 108, 114, 64.5, 65, red)
+    cylinder(tx, tz, cone, 1.5, cone - g, log, verts=8)
+    bpy.ops.mesh.primitive_cone_add(vertices=24, radius1=radius, radius2=radius * 0.16, depth=deck - cone, location=to_blender(tx, tz, (cone + deck) / 2))
+    bpy.context.object.data.materials.append(needles)
+    cylinder(tx, tz, deck, 5.2, 1, snow, verts=24)
+    a = 0.0
+    while a < 1.79 * 2 * math.pi:
+        y = 65 + min(25, int(a / (2 * math.pi) * 14))
+        r = max(radius * (1 - (y - cone) / 56) + 2.2, 6.8)
+        x, z = tx + math.sin(a) * r, tz + math.cos(a) * r
+        box(x - 1.2, x + 1.2, z - 1.2, z + 1.2, y - 0.5, y, red if int(a * 4) % 2 else green)
+        a += 0.12
+    for i in range(70):
+        b = i * 2.39996
+        y = cone + 2 + (i * 31 % 44)
+        r = radius * (1 - (y - cone) / 56) + 0.2
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=0.6, location=to_blender(tx + math.sin(b) * r, tz + math.cos(b) * r, y))
+        bpy.context.object.data.materials.append(lights if i % 3 == 0 else red)
+    bpy.ops.mesh.primitive_cone_add(vertices=5, radius1=6, radius2=0, depth=1.4, location=to_blender(tx, tz, deck + 14))
+    bpy.context.object.rotation_euler = (math.pi / 2, 0, 0)
+    bpy.context.object.data.materials.append(gold)
+    for i in range(46):
+        b = i * 2.39996
+        d = 30 + (i * 53 % 60)
+        x, z = 142 + math.cos(b) * d, 122 + math.sin(b) * d
+        if abs(x - 86) < 24 and abs(z - 68) < 26:
+            continue
+        h = 7 + i % 6
+        cylinder(x, z, g + 1 + h * 0.3, 0.5, h * 0.3, log, verts=6)
+        bpy.ops.mesh.primitive_cone_add(vertices=8, radius1=2.6 + h * 0.18, radius2=0, depth=h, location=to_blender(x, z, g + 1 + h * 0.3 + h / 2))
+        bpy.context.object.data.materials.append(needles)
+
+
+def frost_scene():
+    scene = reset()
+    sky_gradient(scene, [hex_rgb(h) for h in ("#5C7BA0", "#8FB3D1", "#3D69AD", "#273F80")])
+    sun(scene, (math.radians(70), 0, math.radians(-60)), energy=2.4, colour=(0.85, 0.9, 1.0))
+    build_winterlight_village()
+    return scene
+
+
+def l3_overview(out):
+    scene = frost_scene()
+    camera(scene, to_blender(20, -30, 120), to_blender(130, 110, 50), lens=26)
+    render(scene, out)
+
+
+def l3_landmark(out):
+    scene = frost_scene()
+    camera(scene, to_blender(140, 70, 70), to_blender(176.5, 100.5, 78), lens=30)
+    render(scene, out)
+
+
 def convert(source_name, out):
     src = os.path.join(OLD_CONCEPTS, source_name)
     if not os.path.exists(src):
@@ -534,6 +772,9 @@ def make(level):
     if level == 2:
         l2_overview(name(1, "overview"))
         l2_landmark(name(5, "landmark"))
+    if level == 3:
+        l3_overview(name(1, "overview"))
+        l3_landmark(name(5, "landmark"))
     silhouette_board(level, name(2, "silhouette"))
     palette_board(level, name(3, "palette"))
     maneuver_board(level, name(4, "maneuvers"))

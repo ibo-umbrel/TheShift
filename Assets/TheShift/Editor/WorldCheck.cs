@@ -25,6 +25,11 @@ namespace TheShift.EditorTools
         private const float MaxFlatGap = 3.4f;
         private const float MaxRiseGap = 2.6f;
         private const float MaxDropGap = 3.0f;
+        // From an ice run-up (GameConfig.IceSpeedFactor times the sprint speed) a jump carries that much further, so
+        // slide jumps get the limits above scaled by the same factor and keep the same margin.
+        private const float MaxSlideFlatGap = MaxFlatGap * GameConfig.IceSpeedFactor;
+        private const float MaxSlideRiseGap = MaxRiseGap * GameConfig.IceSpeedFactor;
+        private const float MaxSlideDropGap = MaxDropGap * GameConfig.IceSpeedFactor;
 
         private sealed class Generated
         {
@@ -270,6 +275,7 @@ namespace TheShift.EditorTools
             var route = level.Layout.Route;
             int jumps = 0;
             int builds = 0;
+            int slides = 0;
             float hardest = 0f;
             var lines = new StringBuilder();
             for (int i = 1; i < route.Count; i++)
@@ -290,6 +296,10 @@ namespace TheShift.EditorTools
                 {
                     builds++;
                 }
+                if (b.Slide)
+                {
+                    slides++;
+                }
                 if (!b.Jump)
                 {
                     continue;
@@ -297,9 +307,11 @@ namespace TheShift.EditorTools
                 jumps++;
                 float rise = Mathf.Round(b.Position.y - a.Position.y);
                 float gap = AirGap(loaded, a.Position, b.Position);
-                float limit = rise >= 0.5f ? MaxRiseGap : (rise <= -0.5f ? MaxDropGap : MaxFlatGap);
+                float limit = b.Slide
+                    ? (rise >= 0.5f ? MaxSlideRiseGap : (rise <= -0.5f ? MaxSlideDropGap : MaxSlideFlatGap))
+                    : (rise >= 0.5f ? MaxRiseGap : (rise <= -0.5f ? MaxDropGap : MaxFlatGap));
                 hardest = Mathf.Max(hardest, gap / limit);
-                lines.AppendLine($"      jump to {i} '{b.Label}': gap {gap:F1} m, rise {rise:+0;-0;0} (limit {limit:F1} m)");
+                lines.AppendLine($"      {(b.Slide ? "slide jump" : "jump")} to {i} '{b.Label}': gap {gap:F1} m, rise {rise:+0;-0;0} (limit {limit:F1} m)");
                 if (rise > 1f)
                 {
                     Fail(report, $"jump to stop {i} '{b.Label}' rises {rise} blocks: more than a jump can climb");
@@ -309,7 +321,7 @@ namespace TheShift.EditorTools
                     Fail(report, $"jump to stop {i} '{b.Label}' has a {gap:F1} m gap, over the {limit:F1} m limit");
                 }
             }
-            report.AppendLine($"   route: {route.Count - 1} legs, {jumps} jumps, {builds} legs that allow building; hardest jump at {hardest * 100f:F0}% of its limit");
+            report.AppendLine($"   route: {route.Count - 1} legs, {jumps} jumps, {builds} legs that allow building, {slides} legs on ice; hardest jump at {hardest * 100f:F0}% of its limit");
             report.Append(lines);
         }
 
@@ -452,8 +464,8 @@ namespace TheShift.EditorTools
             public float Verticality;
             public float MeanIslandRadius;
             public Color Palette;
-            /// <summary>Legs that are jumps and legs that are built across: what the player must do at the gaps.</summary>
-            public float[] Maneuvers = new float[2];
+            /// <summary>Legs that are jumps, legs that are built across and legs slid on ice: what the climb asks for.</summary>
+            public float[] Maneuvers = new float[3];
         }
 
         private static Signature Describe(Generated level)
@@ -517,7 +529,11 @@ namespace TheShift.EditorTools
             sig.Palette = weight > 0f ? sum / weight : Color.black;
             foreach (var wp in level.Layout.Route)
             {
-                if (wp.Jump)
+                if (wp.Slide)
+                {
+                    sig.Maneuvers[2]++;
+                }
+                else if (wp.Jump)
                 {
                     sig.Maneuvers[0]++;
                 }

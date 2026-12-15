@@ -48,6 +48,18 @@ namespace TheShift.World
         Window,
         FlowerPink,
         FlowerLilac,
+        // Level 3, Winterlight village: slippery lake ice, spruce, timber houses and Christmas decorations.
+        LakeIce,
+        SpruceLog,
+        SpruceLeaves,
+        Timber,
+        RedCloth,
+        GreenCloth,
+        StringLights,
+        GiftBox,
+        CandyCane,
+        Bauble,
+        StarGold,
         Count
     }
 
@@ -120,6 +132,18 @@ namespace TheShift.World
         Window,
         FlowerPink,
         FlowerLilac,
+        LakeIce,
+        SpruceLogSide,
+        SpruceLogTop,
+        SpruceLeaves,
+        Timber,
+        RedCloth,
+        GreenCloth,
+        StringLights,
+        GiftBox,
+        CandyCane,
+        Bauble,
+        StarGold,
         Count
     }
 
@@ -139,6 +163,8 @@ namespace TheShift.World
         public BlockType Drop;
         public Color Emission;
         public Color ParticleColor;
+        /// <summary>Slippery ground: the player slides on it and keeps a faster run-up (see GameConfig.IceAcceleration).</summary>
+        public bool Slippery;
     }
 
     public static class Blocks
@@ -158,6 +184,11 @@ namespace TheShift.World
         public static bool IsSolid(BlockType type)
         {
             return Defs[(int)type].Solid;
+        }
+
+        public static bool IsSlippery(BlockType type)
+        {
+            return Defs[(int)type].Slippery;
         }
 
         public static bool IsEmitter(BlockType type)
@@ -264,6 +295,21 @@ namespace TheShift.World
             defs[(int)BlockType.Window] = Cube("Window", TexLayer.Window, 0.5f, SoundMaterial.Glass, new Color(0.55f, 0.66f, 0.8f), false);
             defs[(int)BlockType.FlowerPink] = Plant("Rose tulip", TexLayer.FlowerPink, new Color(0.95f, 0.5f, 0.7f));
             defs[(int)BlockType.FlowerLilac] = Plant("Lilac bell", TexLayer.FlowerLilac, new Color(0.72f, 0.6f, 0.92f));
+
+            // Winterlight village: polished lake ice to slide on, snowy spruce, dark timber and Christmas decorations.
+            defs[(int)BlockType.LakeIce] = Cube("Lake ice", TexLayer.LakeIce, 0.8f, SoundMaterial.Glass, new Color(0.6f, 0.8f, 0.95f), true);
+            defs[(int)BlockType.LakeIce].Slippery = true;
+            defs[(int)BlockType.SpruceLog] = Cube("Spruce log", TexLayer.SpruceLogTop, TexLayer.SpruceLogSide, TexLayer.SpruceLogTop, 0.85f, SoundMaterial.Wood, BlockType.SpruceLog, new Color(0.3f, 0.22f, 0.16f));
+            defs[(int)BlockType.SpruceLeaves] = Cube("Spruce leaves", TexLayer.SpruceLeaves, 0.2f, SoundMaterial.Plant, new Color(0.16f, 0.32f, 0.26f), true);
+            defs[(int)BlockType.Timber] = Cube("Timber", TexLayer.Timber, 0.7f, SoundMaterial.Wood, new Color(0.34f, 0.22f, 0.15f), false);
+            defs[(int)BlockType.RedCloth] = Cube("Red cloth", TexLayer.RedCloth, 0.3f, SoundMaterial.Soft, new Color(0.78f, 0.12f, 0.14f), false);
+            defs[(int)BlockType.GreenCloth] = Cube("Green cloth", TexLayer.GreenCloth, 0.3f, SoundMaterial.Soft, new Color(0.12f, 0.45f, 0.24f), false);
+            defs[(int)BlockType.StringLights] = Cube("String lights", TexLayer.StringLights, 0.3f, SoundMaterial.Glass, new Color(0.95f, 0.8f, 0.4f), false);
+            defs[(int)BlockType.GiftBox] = Cube("Gift box", TexLayer.GiftBox, 0.3f, SoundMaterial.Soft, new Color(0.82f, 0.16f, 0.18f), false);
+            defs[(int)BlockType.CandyCane] = Cube("Candy cane", TexLayer.CandyCane, 0.5f, SoundMaterial.Stone, new Color(0.95f, 0.85f, 0.85f), false);
+            defs[(int)BlockType.Bauble] = Cube("Bauble", TexLayer.Bauble, 0.4f, SoundMaterial.Glass, new Color(0.9f, 0.2f, 0.25f), false);
+            defs[(int)BlockType.StarGold] = Cube("Star gold", TexLayer.StarGold, 1.2f, SoundMaterial.Stone, new Color(1f, 0.85f, 0.4f), false);
+            defs[(int)BlockType.StarGold].Emission = new Color(1f, 0.82f, 0.4f);
 
             // Cubes drop themselves unless they say otherwise (grass drops soil).
             for (int i = 1; i < defs.Length; i++)

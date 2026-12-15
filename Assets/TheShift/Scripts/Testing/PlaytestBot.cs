@@ -492,7 +492,24 @@ namespace TheShift.Testing
         /// <summary>Walks off the island's edge, falls past the fall line and checks everything is reset after the respawn.</summary>
         private IEnumerator RealFall(int index, System.Action<bool> done)
         {
-            float yaw = ClearestEdgeHeading();
+            float yaw = ClearestEdgeHeading(_p.Position, out bool overOpenAir);
+            if (!overOpenAir)
+            {
+                // Round the start every edge drops onto a lower level's land (the start is on the previous level's
+                // tower): fall from the first stop on the route that has open air off its edge instead.
+                foreach (var wp in _world.Layout.Route)
+                {
+                    float stopYaw = ClearestEdgeHeading(wp.Position, out bool stopOpenAir);
+                    if (stopOpenAir)
+                    {
+                        _p.Teleport(wp.Position + Vector3.up * 0.1f, stopYaw, -5f);
+                        yield return Frames(5);
+                        yaw = stopYaw;
+                        break;
+                    }
+                }
+            }
+            Vector3 from = _p.Position;
             int fallsBefore = _d.Fall.FallCount;
             float t = 0f;
             SetLook(yaw, -5f);
@@ -502,6 +519,11 @@ namespace TheShift.Testing
             while (!_d.Fall.Active && t < 15f)
             {
                 lineAppliedBefore = _world.FallLineAt(_p.Position) > GameConfig.FallLineY;
+                if (!_p.Grounded && _p.Position.y < from.y - 2f)
+                {
+                    // Off the edge: drop straight down the open air found below it instead of gliding on to land.
+                    _in.Move = Vector2.zero;
+                }
                 if (t > 0.6f && new Vector2(_p.Velocity.x, _p.Velocity.z).magnitude < 0.2f && _p.Grounded)
                 {
                     _in.JumpPressed = true;
@@ -513,7 +535,7 @@ namespace TheShift.Testing
             _in.Move = Vector2.zero;
             if (!_d.Fall.Active)
             {
-                Note($"fall {index}: never fell off the edge");
+                Note($"fall {index}: never fell off the edge (heading {yaw:F0} from {from}, ended at {_p.Position})");
                 done(false);
                 yield break;
             }
@@ -587,13 +609,18 @@ namespace TheShift.Testing
             Phase = "done";
         }
 
-        /// <summary>The heading with the shortest walk to the island's edge that avoids water, trees and walls.</summary>
-        private float ClearestEdgeHeading()
+        /// <summary>
+        /// The heading with the shortest walk to the island's edge that avoids water, trees and walls. An edge over
+        /// open air wins over a nearer one above a lower level's land (from the top of the previous level's tower, a
+        /// step off most sides lands on that level instead of falling).
+        /// </summary>
+        private float ClearestEdgeHeading(Vector3 start, out bool overOpenAir)
         {
-            Vector3 start = _p.Position;
             int feetY = Mathf.FloorToInt(start.y + 0.05f);
             float bestYaw = 0f;
             float bestDistance = float.MaxValue;
+            float bestVoidYaw = 0f;
+            float bestVoidDistance = float.MaxValue;
             for (int a = 0; a < 24; a++)
             {
                 float yaw = a * 15f;
@@ -622,6 +649,11 @@ namespace TheShift.Testing
                             bestDistance = t;
                             bestYaw = yaw;
                         }
+                        if (t < bestVoidDistance && OpenAirBelow(x, y, z))
+                        {
+                            bestVoidDistance = t;
+                            bestVoidYaw = yaw;
+                        }
                         break;
                     }
                     if (!Blocks.IsSolid(below))
@@ -630,8 +662,24 @@ namespace TheShift.Testing
                     }
                 }
             }
-            return bestYaw;
+            overOpenAir = bestVoidDistance < float.MaxValue;
+            return overOpenAir ? bestVoidYaw : bestYaw;
         }
+
+        /// <summary>True when nothing solid lies below the cell, within a little more than a level's height.</summary>
+        private bool OpenAirBelow(int x, int y, int z)
+        {
+            for (int k = 1; k <= OpenAirDepth; k++)
+            {
+                if (_world.IsSolid(x, y - k, z))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private const int OpenAirDepth = 220;
 
         // ---------------------------------------------------------------- navigation
 
@@ -801,8 +849,9 @@ namespace TheShift.Testing
                 SetLook(heading, -12f);
                 // Like a careful player, sneak along narrow ground so a misstep never walks off the side; but run up
                 // to a jump, since sneaking stops at the edge and a sneaking jump falls short.
-                _in.Sneak = NearEdge(pos) && !smallDropAhead && !wp.Jump;
-                _in.Sprint = wp.Jump && to.y > -1.2f && horizontal > 1.5f;
+                // On ice, run flat out and never sneak: the slide needs the speed, and sneaking stops it at the gap.
+                _in.Sneak = NearEdge(pos) && !smallDropAhead && !wp.Jump && !wp.Slide;
+                _in.Sprint = (wp.Jump && to.y > -1.2f && horizontal > 1.5f) || wp.Slide;
                 _in.Move = new Vector2(0, 1);
                 jumpCooldown -= Time.deltaTime;
 
