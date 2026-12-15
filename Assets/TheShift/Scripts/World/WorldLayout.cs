@@ -12,10 +12,7 @@ namespace TheShift.World
         Garden,
         Summit,
         Wild,
-        Stone,
-        // Level 2: clusters of basalt pipes with snow on top, and thin shelves of ice.
-        Pipe,
-        Shelf
+        Stone
     }
 
     public sealed class IslandSpec

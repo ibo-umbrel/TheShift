@@ -11,7 +11,7 @@
 | Version | 1.3.0 |
 | Platforms | Web browser (WebGL 2), Windows 10/11 (64-bit), Linux (64-bit) |
 | Genre | Exploration, building, climbing |
-| Play time | Two levels in one continuous climb: about 5 to 10 minutes for a first climb of level 1, then level 2, shorter but all jumps |
+| Play time | About 5 to 10 minutes for a first climb of level 1, a few minutes more for level 2 (the autopilot climbs it in under 4); five levels are planned in one continuous climb |
 | Players | Single player, or up to 5 together over LAN (Windows and Linux) |
 | Input | Mouse and keyboard |
 | Engine | Unity 6, every texture, sound and model made in code and Blender |
@@ -33,9 +33,10 @@ plank bridge with broken stretches, climb past a two-tier waterfall pouring into
 cave that spirals up through Skyglass Hollow, hop the drift stones to the hanging garden, and rebuild the collapsed
 stair to the summit.
 
-The summit is not the end. The next level grows out of it while you watch: the Rime Spindle, a frozen tower of
-basalt pipes and ice under a cold white sky, where you jump from pipe to pipe, cross copper harp frames and follow
-a broken ledge that spirals up the spindle.
+The summit is not the end: every next level will grow out of the last one's summit while you watch, in one
+continuous climb. Level 2 crosses a valley of cherry blossoms, past a village of painted cottages and up a giant
+blossom tree, to climb the pink clock tower's winding outside stair. Coming next: a snowy Christmas village under the
+aurora, a giant stone archway with a town on top, and a glass garden beyond a walled city.
 
 Watch your step. Falling off an island is a long way down.
 
@@ -185,3 +186,10 @@ whale passing; the icon is a tuft from the hanging garden.
 
 See [CHANGELOG.md](CHANGELOG.md) for what changed in each version, and [DEVLOG.md](DEVLOG.md) for how version 1.0.0
 was designed, built and tested.
+
+## Making levels
+
+[docs/level-plan.md](docs/level-plan.md) plans the five levels of the climb, and
+[docs/level-playbook.md](docs/level-playbook.md) is the process for building one: web references of Minecraft-style
+builds first (`reference/concept/levels/NNN/refs/`), then concept boards, then the generator and the tests. The
+reference images the levels are designed from are in `reference/concept/builds/`.

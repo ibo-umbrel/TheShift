@@ -18,19 +18,19 @@
     },
     {
       "number": 2,
-      "name": "The rime spindle",
-      "subtitle": "Basalt, ice and old copper above the clouds",
-      "generator": "RimeSpindle",
+      "name": "The blossom clock tower",
+      "subtitle": "Through the petal valley to the top of the clock tower",
+      "generator": "BlossomClockTower",
       "conceptFolder": "reference/concept/levels/002",
-      "regionSize": { "x": 150, "y": 128, "z": 150 },
-      "chunkSize": 16,
-      "start": { "x": 20.5, "y": 20.02, "z": 27.5 },
-      "summit": { "x": 103.0, "y": 73.0, "z": 120.0 },
-      "finish": { "x": 108.5, "y": 74.02, "z": 120.5 },
-      "sky": "Frost",
+      "regionSize": { "x": 224, "y": 192, "z": 224 },
+      "chunkSize": 32,
+      "start": { "x": 24.5, "y": 41.02, "z": 72.5 },
+      "summit": { "x": 152.0, "y": 108.0, "z": 130.0 },
+      "finish": { "x": 152.5, "y": 109.02, "z": 125.5 },
+      "sky": "Blossom",
       "dayLengthSeconds": 600,
       "startTimeOfDay": 0,
-      "challenge": "Jump: rising pipe-top hops, a broken beam, drops onto narrow teeth and a spiral ledge with gaps; basalt is slow to mine."
+      "challenge": "Climb: hop the petal stones, wind up the great tree's stair and the clock tower's outside steps, and jump the golden ledges past the clock."
     }
   ]
 }

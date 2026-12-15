@@ -7,7 +7,8 @@ namespace TheShift.Environment
     /// <summary>
     /// Islands far beyond the playable area that give every view a background layer. Built at double block
     /// scale and meshed once; fog melts them into the sky. Each level has its own ring around its region, in its
-    /// own materials (green and stone for the sunset meadows, snow-capped basalt for the rime spindle), parented to
+    /// own materials (green and stone for the sunset meadows, pink blossom under the Blossom sky, snow-capped basalt under
+    /// the Frost sky), parented to
     /// the level's scenery so it goes when the level unloads.
     /// </summary>
     public sealed class DistantScenery : MonoBehaviour
@@ -18,6 +19,7 @@ namespace TheShift.Environment
             Bounds bounds = region.WorldBounds;
             Vector2 worldCenter = new Vector2(bounds.center.x, bounds.center.z);
             bool frost = region.Definition.sky == "Frost";
+            bool blossom = region.Definition.sky == "Blossom";
             int seedBase = region.Level == 1 ? 0 : region.Level * 97;
             const int count = 22;
             float frameStart = Time.realtimeSinceStartup;
@@ -51,6 +53,10 @@ namespace TheShift.Environment
                 else
                 {
                     AddTrees(volume, spec, i);
+                    if (blossom)
+                    {
+                        Blossom(volume);
+                    }
                 }
                 volume.RebuildEmittersAndHeight();
                 mesher.Build(volume, Vector3Int.zero, new Vector3Int(volume.SizeX, volume.SizeY, volume.SizeZ));
@@ -73,7 +79,7 @@ namespace TheShift.Environment
             }
         }
 
-        /// <summary>Turns an island into snow-capped basalt with ice seams, the rime spindle's materials.</summary>
+        /// <summary>Turns an island into snow-capped basalt with ice seams, for levels under the Frost sky.</summary>
         private static void Freeze(VoxelVolume v)
         {
             for (int x = 0; x < v.SizeX; x++)
@@ -95,6 +101,33 @@ namespace TheShift.Environment
                         }
                         v.SetRaw(x, y, z, top ? BlockType.Snow : (y % 7 == 0 ? BlockType.PackedIce : BlockType.Basalt));
                         top = false;
+                    }
+                }
+            }
+        }
+
+        /// <summary>Turns an island's grass to petal-strewn turf and its trees to pink blossom, for the Blossom sky.</summary>
+        private static void Blossom(VoxelVolume v)
+        {
+            for (int x = 0; x < v.SizeX; x++)
+            {
+                for (int y = 0; y < v.SizeY; y++)
+                {
+                    for (int z = 0; z < v.SizeZ; z++)
+                    {
+                        BlockType b = v.Get(x, y, z);
+                        if (b == BlockType.Grass)
+                        {
+                            v.SetRaw(x, y, z, BlockType.BlossomTurf);
+                        }
+                        else if (b == BlockType.Leaves)
+                        {
+                            v.SetRaw(x, y, z, BlockType.BlossomLeaves);
+                        }
+                        else if (b == BlockType.Log)
+                        {
+                            v.SetRaw(x, y, z, BlockType.BlossomLog);
+                        }
                     }
                 }
             }

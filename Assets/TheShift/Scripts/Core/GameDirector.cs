@@ -91,6 +91,7 @@ namespace TheShift
         private TitleLettering _lettering;
         private Hud _hud;
         private TitleScreen _title;
+        private LevelSelectScreen _levelSelect;
         private PauseMenu _pause;
         private EndingScreen _ending;
         private Fader _fader;
@@ -177,7 +178,6 @@ namespace TheShift
             }
             _title.Show();
             _title.SetLoading(0f, false);
-            _title.SetContinueLevel(Levels.Current);
             State = GameState.Title;
             PlaceTitleCamera(0f);
             _fader.Snap(1f);
@@ -263,7 +263,10 @@ namespace TheShift
 
             _hud = canvasGo.AddComponent<Hud>();
             _title = new TitleScreen(_canvas.transform);
-            _title.OnBeginLevel = StartLevel;
+            _title.OnBegin = OpenLevelSelect;
+            _levelSelect = new LevelSelectScreen(_canvas.transform);
+            _levelSelect.OnSelect = StartLevel;
+            _levelSelect.OnBack = CloseLevelSelect;
             _title.OnQuit = Application.Quit;
             _title.OnJoinLan = OpenLanBrowser;
             _pause = new PauseMenu(_canvas.transform);
@@ -438,9 +441,29 @@ namespace TheShift
 
         // ---------------------------------------------------------------- flow
 
+        /// <summary>Opens the level select popup over the title ("Begin the climb").</summary>
+        public void OpenLevelSelect()
+        {
+            if (State != GameState.Title || _transitioning || _reloading || _world == null || !_world.Ready)
+            {
+                return;
+            }
+            _title.Hide();
+            _levelSelect.Show();
+        }
+
+        private void CloseLevelSelect()
+        {
+            _levelSelect.Hide();
+            if (State == GameState.Title && !_transitioning && !_reloading)
+            {
+                _title.Show();
+            }
+        }
+
         /// <summary>
-        /// Starts a level from the title: at once when its world is the one already built, otherwise after a scene
-        /// reload builds that level's world.
+        /// Starts a level from the title or the level select: at once when its world is the one already built,
+        /// otherwise after a scene reload builds that level's world.
         /// </summary>
         public void StartLevel(int level)
         {
@@ -448,6 +471,7 @@ namespace TheShift
             {
                 return;
             }
+            _levelSelect.Hide();
             if (level == _world.CurrentLevel)
             {
                 BeginClimb();
@@ -479,6 +503,7 @@ namespace TheShift
             _transitioning = true;
             LockCursor(true);
             _title.Hide();
+            _levelSelect.Hide();
             AudioManager.Instance?.Play(SoundId.Whoosh, 0.4f, 0.05f, 1.1f);
             _fader.To(1f, 2.5f, new Color(1f, 0.93f, 0.86f));
             while (_fader.Alpha < 0.99f)
@@ -846,8 +871,12 @@ namespace TheShift
             report.LoadEnd = Time.realtimeSinceStartup;
             report.LevelsAfterLoad = _world.ActiveLevelList();
 
-            // The next level is the current one now.
+            // The next level is the current one now, and stays open in the level select (the test level is never kept).
             Levels.Select(next.number);
+            if (next.generator != "ProvingGround")
+            {
+                Levels.RecordReached(next.number);
+            }
             _world.SetCurrent(next.number);
             WorldLayout layout = _world.Layout;
             _beacon.MoveTo(layout.Beacon);
@@ -967,6 +996,7 @@ namespace TheShift
             TrackPerformance(dt);
             _fader?.Tick(dt);
             _title?.Tick(dt);
+            _levelSelect?.Tick(dt);
             _pause?.Tick(dt);
             _ending?.Tick(dt);
             _lanBrowser?.Tick(dt);
@@ -983,6 +1013,10 @@ namespace TheShift
                 case GameState.Title:
                     _titleTime += dt;
                     PlaceTitleCamera(_titleTime);
+                    if (_levelSelect.Shown && UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.escapeKey.wasPressedThisFrame)
+                    {
+                        CloseLevelSelect();
+                    }
                     if (_world != null && !_world.Ready)
                     {
                         _title.SetLoading(_world.BuildProgress * 0.85f, false);

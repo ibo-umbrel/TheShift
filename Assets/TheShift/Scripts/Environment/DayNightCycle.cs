@@ -5,7 +5,8 @@ namespace TheShift.Environment
 {
     /// <summary>
     /// Drives the sun, moon, sky gradient, fog and ambient light from evening into a starry night. Each level names a
-    /// sky preset in the level catalog (Sunset for level 1's golden evening, Frost for level 2's cold blue dusk); the
+    /// sky preset in the level catalog (Sunset for level 1's golden evening, Blossom for level 2's soft pink morning; Frost, a cold blue dusk, is ready
+    /// for a snowy level); the
     /// cycle blends from one preset to the next when the climb moves on. Everything is pushed to shader globals so
     /// sky, fog, water and blocks agree on the light.
     /// </summary>
@@ -80,6 +81,16 @@ namespace TheShift.Environment
                 Key(0.60f, "#0B1830", "#2E5560", "#1C3340", "#000000", 0.0f, "#2A3E52", "#1A2433", "#5A8090", "#1E2C40", 0.0024f),
                 Key(0.78f, "#020812", "#0A2228", "#0A161C", "#000000", 0.0f, "#18303A", "#0C161C", "#3E6670", "#102028", 0.0024f),
                 Key(1.00f, "#020812", "#0A2228", "#0A161C", "#000000", 0.0f, "#18303A", "#0C161C", "#3E6670", "#102028", 0.0044f)
+            };
+            // A soft blossom morning: powder-blue zenith over a rose horizon, warm pale sun, lilac shadows.
+            _presets["Blossom"] = new[]
+            {
+                Key(0.00f, "#6E9BD6", "#FFC9D6", "#F7B7C8", "#FFE8D0", 1.9f, "#B7B4D8", "#C49AA4", "#FFE2EA", "#A893C2", 0.0012f),
+                Key(0.25f, "#5A83C8", "#FFB2C4", "#EFA0B6", "#FFD2B8", 1.7f, "#A6A0CC", "#B48890", "#FFCCD8", "#9682B6", 0.0014f),
+                Key(0.45f, "#3E5594", "#E890AE", "#B87094", "#FFB09A", 1.0f, "#7C6FA4", "#845C6C", "#F0A6BC", "#6A5A92", 0.0018f),
+                Key(0.60f, "#121838", "#4A3460", "#2A2240", "#000000", 0.0f, "#2E2A4C", "#1C1626", "#6A5684", "#241E3A", 0.0022f),
+                Key(0.78f, "#05061A", "#1A1636", "#121024", "#000000", 0.0f, "#1E1E3C", "#12101C", "#4A4670", "#18162C", 0.0022f),
+                Key(1.00f, "#05061A", "#1A1636", "#121024", "#000000", 0.0f, "#1E1E3C", "#12101C", "#4A4670", "#18162C", 0.0042f)
             };
             Preset = "Sunset";
             _keys = _presets[Preset];

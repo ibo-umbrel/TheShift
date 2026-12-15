@@ -1,0 +1,152 @@
+# Level plan
+
+The climb is planned as five levels, each starting on the summit of the one before. How to build a level is in
+`docs/level-playbook.md`; this file says what each level is. The user's reference images are in
+`reference/concept/builds/`; each level also gets its own web references in `reference/concept/levels/NNN/refs/`
+(playbook section 1) before it is built.
+
+| Level | Name (working) | Status |
+| --- | --- | --- |
+| 1 | Sunset meadows | Built |
+| 2 | The blossom clock tower | Built |
+| 3 | Winterlight village (Christmas) | Planned, next to build |
+| 4 | The giant archway | Planned |
+| 5 | The glass garden | Planned |
+
+The level select popup shows all five; planned levels read "Coming soon" until they are in the level catalog.
+
+## Reference images
+
+| File in `reference/concept/builds/` | What it shows | Used for |
+| --- | --- | --- |
+| `01-pumpkin-snow-golem-tower.jpg` | A giant snow golem as a house, aurora night, snowy hill | Level 3: a snowman house landmark, the aurora night sky |
+| `02-giant-archway-hanging-houses.jpg` | A huge rock arch with houses on top and houses hanging under it | Level 4: the whole level's shape |
+| `03-treehouse-spiral-stair.jpg` | A house in a giant tree, reached by a spiral stair round the trunk | Level 2 (a blossom tree house on the way), level 4 (forest stretch) |
+| `04-walled-city-colosseum.jpg` | A dense walled city of orange roofs around a great arena | Level 5: the city and its walls |
+| `05-patchwork-colour-tower.jpg` | A stacked tower of bright colours, balconies, vines | Level 2: the colourful cottages and balconies in the blossom village |
+| `06-dinosaur-caravan.jpg` | A giant long-necked beast carrying a tent house | Level 4: a giant stone beast with a house on its back, part of the route |
+| `07-glass-dome-jungle.jpg` | A glass greenhouse hall with a jungle, ponds and boardwalks | Level 5: the landmark, climbed inside up to the dome |
+| `08-pink-clock-tower-blossoms.jpg` | A tall pink clock tower above cherry blossom trees | Level 2: the landmark |
+
+## Level 1: Sunset meadows (built)
+
+Floating meadow islands at sunset, ruins on the summit. Main skill: **building** (bridges and stairs from mined
+blocks). Unchanged.
+
+## Level 2: The blossom clock tower (built)
+
+**Idea.** A soft, pretty level: a wide valley of cherry blossom trees and flower fields in pastel pinks, with a tall
+pink clock tower in the middle. The climb is across the valley, then up the tower.
+
+- **References:** `08` (the tower, its clock faces and dark spire), `05` (colourful stacked cottages and balconies),
+  `03` (a tree house in a giant blossom tree).
+- **Terrain (horizontal):** a big rolling valley, not islands: flower meadows (pink, white, lilac, yellow), a stream
+  with little arched bridges, a cobbled path, blossom trees with pink leaf blocks and falling petals, a small village
+  of colourful cottages with flower boxes. One giant blossom tree with a tree house on the way.
+- **Landmark (vertical):** the pink clock tower, square, with white trims, clock faces on four sides, balconies at
+  each floor and a dark slate spire with a weather vane. It is seen from the start the whole time.
+- **Route:** walk and hop through the valley and village → up the giant tree's spiral stair to the tree house → a
+  rope or branch bridge to the tower's lower roof → climb the tower: outside stairs, balconies, vines on trellises,
+  window ledges, into the clock room behind a clock face → out onto the spire's walkway → the summit at the top.
+- **Main skill: climbing** (stairs, vines, ledges and balcony hops up a tall tower), with short jumps.
+- **Materials:** pink plaster, white trim, pale stone, dark slate roof, pink and white blossom leaves, flowers,
+  cobbles, light wood. New blocks: pink plaster, blossom leaves, slate, flower kinds, petals.
+- **Palette:** pastel pink, cream, lilac, fresh green, slate grey.
+- **Sky:** new `Blossom` preset: a bright soft morning with a pink and blue sky, warm light, light haze.
+- **Life:** butterflies and drifting petals instead of fireflies; the tufts can be pink.
+
+**As built** (`WorldGenerator.BlossomClockTower.cs`, concept boards in `reference/concept/levels/002/`, web
+references in `reference/concept/levels/002/refs/sources.md`):
+
+- An arched gate and a railed bridge lead east off level 1's summit, then three petal stones (2 m gaps, +1 each) to
+  the valley's west cliff.
+- The valley is one floating landmass about 130 blocks across: petal turf with patches of grass over rosestone, gentle
+  hills, flower meadows, about 40 blossom trees, a stream from a mossy spring that pours off the south cliff, and
+  the village of Rosewick: painted cottages (pink, lilac, white) with stepped rose-tile or slate roofs round a square
+  with a fountain.
+- The great blossom tree: a 5x5 trunk, a stair two blocks wide winding once round it (20 blocks up), a deck with a
+  small tree house and a huge crown with hanging blossom.
+- A plank sky bridge from the deck to the clock tower's stair. The tower is 11 blocks square and 62 high, with a clock
+  on each face. Its outside stair climbs the south, east and north sides (33 blocks), then three golden ledges are
+  jumped past the west clock, and a last flight reaches the terrace with four slate-spired turrets and the beacon.
+- New blocks: petal turf, rosestone, blossom log and leaves, pink and lilac plaster, white trim, slate, rose tile,
+  window, rose tulip and lilac bell flowers. New sky: `Blossom`.
+- Not built from the plan yet: vines and trellises, a clock room inside the tower, the weather vane, butterflies and
+  falling petals, pink tufts.
+
+## Level 3: Winterlight village (Christmas)
+
+**Idea.** A snowy Christmas night: a village in the snow lit with warm windows and string lights, a frozen lake, and
+a huge decorated Christmas tree as the summit, under an aurora.
+
+- **References:** `01` (a giant snowman house, the aurora night), plus web references for Christmas villages,
+  gingerbread houses and giant Christmas trees.
+- **Terrain (horizontal):** snowy hills, a frozen lake to slide across, a spruce forest, a village square with a
+  market of stalls, houses with snowy roofs and glowing windows, chimneys with smoke.
+- **Landmarks:** a giant snowman house on a hill (seen first), and the giant Christmas tree, with garland ledges,
+  baubles and lights, and a star on top where the summit beacon is.
+- **Route:** across the frozen lake (ice sliding) → through the village over roofs and chimneys → up the snowman
+  house's stairs → a sleigh path or rope line to the tree → climb the tree's garland spiral to the star.
+- **Main skill: ice** (slippery ice that keeps momentum: slide to cross, stop on snow), with roof hopping. Needs
+  slippery-ice movement in the player controller, the autopilot and the world check first.
+- **Materials:** snow, packed ice, icicles, spruce wood and leaves, red and green cloth, gold, string light blocks,
+  gift box blocks, candy cane stripes. Snow, packed ice and icicles already exist.
+- **Palette:** white and ice blue, deep green, Christmas red, warm gold light.
+- **Sky:** new `Aurora` preset: clear night from the start, stars, green aurora; or the existing `Frost` dusk turning
+  to night.
+- **Life:** falling snow, glowing windows, chimney smoke, sleigh bells in the sound.
+
+## Level 4: The giant archway
+
+**Idea.** A huge rock arch standing over a forested valley, with a fantasy town built on its top and houses hanging
+under it on chains. The climb goes up one leg of the arch, along the top, and across the hanging houses.
+
+- **References:** `02` (the arch and the hanging houses), `03` (tree houses in the forest below), `06` (a giant
+  stone beast carrying a house, standing by the arch's foot as part of the route).
+- **Terrain (horizontal):** a wide forested valley with a river, a path to the foot of the arch, the town along the
+  top of the arch (streets, stairs, towers).
+- **Landmark:** the arch itself; the summit is the tallest tower on top of the arch.
+- **Route:** through the forest and over the beast's back → up the arch's leg on carved stairs and ledges → along the
+  town on top → down onto the hanging houses and back up on ropes and chains → the tower at the top.
+- **Main skill: drops and rope crossings** (drop onto hanging platforms, climb chains and ladders back up).
+- **Materials:** red-brown rock, mossy stone, dark wood, green roof tiles, copper, chain, lanterns.
+- **Palette:** terracotta and rust rock, moss green, teal roofs, warm lantern light.
+- **Sky:** new `Highsun` preset: a clear warm afternoon with big clouds.
+
+## Level 5: The glass garden
+
+**Idea.** The final level: a walled old city of orange roofs around a great arena, and beyond it a giant glass
+greenhouse with a jungle inside. The summit is the top of the glass dome.
+
+- **References:** `04` (the walled city and the arena), `07` (the glass hall with the jungle, ponds and boardwalks).
+- **Terrain (horizontal):** the city's streets and rooftops, the city walls, the arena's ring, the greenhouse floor
+  with ponds, streams and boardwalks.
+- **Landmark:** the glass greenhouse, with iron ribs, hanging vines and tall trees inside.
+- **Route:** over the city's rooftops and along its walls → round the arena's upper ring → into the greenhouse →
+  up boardwalks, tree platforms and lifts → out onto the iron ribs of the dome → the summit at the very top.
+- **Main skill: timing with moving parts** (lifts, water wheels, opening glass panels), with a mix of everything
+  before it as a finale.
+- **Materials:** orange roof tiles, cream stone, white marble, glass, dark iron, jungle leaves, vines, water.
+- **Palette:** orange and cream outside, glass blue and deep jungle green inside.
+- **Sky:** new `Mist` preset: a golden morning with soft fog in the streets.
+
+## Keeping the levels distinct
+
+| Aspect | 1 Sunset meadows | 2 Blossom clock tower | 3 Winterlight village | 4 Giant archway | 5 Glass garden |
+| --- | --- | --- | --- | --- | --- |
+| Theme | Meadows, ruins | Blossom valley, pink tower | Christmas village at night | Rock arch, hanging town | Walled city, greenhouse |
+| Shapes | Round islands, cliffs | Square tower, round tree crowns | Pitched roofs, a cone tree | One huge curve, hanging boxes | Domes, walls, a ring |
+| Materials | Grass, dirt, stone, wood | Pink plaster, blossom, slate | Snow, ice, spruce, lights | Red rock, moss, dark wood | Roof tile, glass, iron |
+| Palette | Warm green and gold | Pastel pink and cream | White, red, green, gold | Rust and teal | Orange, glass blue, jungle green |
+| Sky | `Sunset` | `Blossom` | `Aurora` or `Frost` | `Highsun` | `Mist` |
+| Silhouette | Islands in a rough line | One tall thin tower | A cone tree and a snowman | A wide arch | A low city and a dome |
+| Layout | Island to island | Valley, then straight up | Lake, village, tree spiral | Up, across, down, up | Rooftops, then inside up |
+| Challenge | Build | Climb | Ice sliding | Drops and ropes | Timing, moving parts |
+
+## Order of work
+
+1. Level 2: web references, concept boards, new blocks (pink plaster, blossom leaves, slate, flowers), the `Blossom`
+   sky, the generator, then the tests in the playbook.
+2. Level 3: slippery ice movement first, then the level as above.
+3. Level 4: ropes, chains and ladders first, then the level.
+4. Level 5: moving parts (lifts) first, then the level.

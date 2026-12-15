@@ -1,6 +1,6 @@
 // Takes screenshots of the web build from every view of every level, in headless Chromium, in one continuous
-// session: level 1's views, then straight to level 1's summit, two shots of the cutscene while level 2 streams in,
-// then level 2's views. The view names come from the game (each level's generator describes its own views).
+// session: each level's views, then straight to its summit, two shots of the cutscene while the next level streams
+// in, then the next level's views. The view names come from the game (each level's generator describes its own views).
 // Usage: node screenshots.js   (expects Builds/Web to exist)
 const fs = require("fs");
 const path = require("path");

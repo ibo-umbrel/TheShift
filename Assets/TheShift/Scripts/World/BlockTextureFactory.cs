@@ -165,6 +165,20 @@ namespace TheShift.World
                 case TexLayer.FrostLanternSide: return FrostLanternSide(x, y);
                 case TexLayer.FrostLanternTop: return FrostLanternTop(x, y);
                 case TexLayer.Icicle: return Icicle(x, y);
+                case TexLayer.BlossomTurfTop: return Opaque(BlossomTurfTop(x, y));
+                case TexLayer.BlossomTurfSide: return Opaque(BlossomTurfSide(x, y));
+                case TexLayer.Rosestone: return Opaque(Rosestone(x, y));
+                case TexLayer.BlossomLogSide: return Opaque(BlossomLogSide(x, y));
+                case TexLayer.BlossomLogTop: return Opaque(BlossomLogTop(x, y));
+                case TexLayer.BlossomLeaves: return Opaque(BlossomLeaves(x, y));
+                case TexLayer.PinkPlaster: return Opaque(Plaster(x, y, new Color(0.94f, 0.68f, 0.74f), 401));
+                case TexLayer.LilacPlaster: return Opaque(Plaster(x, y, new Color(0.78f, 0.7f, 0.9f), 402));
+                case TexLayer.WhiteTrim: return Opaque(WhiteTrim(x, y));
+                case TexLayer.Slate: return Opaque(RoofTiles(x, y, new Color(0.27f, 0.29f, 0.37f), 421));
+                case TexLayer.RoseTile: return Opaque(RoofTiles(x, y, new Color(0.84f, 0.43f, 0.5f), 422));
+                case TexLayer.Window: return Window(x, y);
+                case TexLayer.FlowerPink: return Flower(x, y, new Color(0.98f, 0.52f, 0.72f), new Color(0.98f, 0.86f, 0.4f), 431);
+                case TexLayer.FlowerLilac: return Flower(x, y, new Color(0.74f, 0.6f, 0.95f), new Color(0.96f, 0.95f, 0.88f), 432);
                 default: return new Color32(255, 0, 255, 0);
             }
         }
@@ -447,6 +461,174 @@ namespace TheShift.World
             return PaleBrick(x, y, 62);
         }
 
+        // ---- level 2: the blossom clock tower ----
+
+        /// <summary>Fresh grass carpeted with fallen pink petals.</summary>
+        private static Color BlossomTurfTop(int x, int y)
+        {
+            var c = new Color(0.46f, 0.62f, 0.3f);
+            c = Shade(c, 0.88f + V(x, y, 8, 301) * 0.16f);
+            float petals = V(x, y, 4, 302) * 0.6f + H(x, y, 303) * 0.4f;
+            if (petals > 0.5f)
+            {
+                c = Shade(new Color(0.97f, 0.72f, 0.8f), 0.92f + H(x, y, 304) * 0.1f);
+            }
+            if (petals > 0.78f)
+            {
+                c = new Color(1f, 0.86f, 0.9f);
+            }
+            if (H(x, y, 305) < 0.05f)
+            {
+                c = new Color(0.34f, 0.5f, 0.22f);
+            }
+            return c;
+        }
+
+        private static Color BlossomTurfSide(int x, int y)
+        {
+            // The turf hangs over the top of the soil in a ragged pink-green fringe.
+            int fringe = 12 + (int)(H(x, 0, 306) * 3f);
+            if (y >= fringe)
+            {
+                return BlossomTurfTop(x, y);
+            }
+            return Dirt(x, y, 307);
+        }
+
+        private static Color Rosestone(int x, int y)
+        {
+            var c = new Color(0.66f, 0.55f, 0.57f);
+            c = Shade(c, 0.85f + V(x, y, 4, 311) * 0.2f + (H(x, y, 312) - 0.5f) * 0.08f);
+            if (V(x, y, 8, 313) > 0.68f)
+            {
+                c = Color.Lerp(c, new Color(0.78f, 0.62f, 0.62f), 0.4f);
+            }
+            if (H(x, y, 314) > 0.95f)
+            {
+                c = Shade(c, 0.7f);
+            }
+            return c;
+        }
+
+        private static Color BlossomLogSide(int x, int y)
+        {
+            var c = new Color(0.34f, 0.2f, 0.2f);
+            c = Shade(c, 0.82f + H(x, 0, 321) * 0.3f + (V(x, y, 4, 322) - 0.5f) * 0.12f);
+            // Horizontal lenticels, like cherry bark.
+            if (y % 5 == 2 && H(x / 3, y, 323) > 0.35f)
+            {
+                c = Shade(c, 1.35f);
+            }
+            return c;
+        }
+
+        private static Color BlossomLogTop(int x, int y)
+        {
+            float dx = x - 7.5f;
+            float dy = y - 7.5f;
+            float r = Mathf.Sqrt(dx * dx + dy * dy);
+            if (r > 6.9f)
+            {
+                return BlossomLogSide(x, y);
+            }
+            var c = new Color(0.72f, 0.5f, 0.42f);
+            return Shade(c, 0.9f + Mathf.Sin(r * 2.1f + V(x, y, 4, 324) * 2f) * 0.08f);
+        }
+
+        private static Color BlossomLeaves(int x, int y)
+        {
+            float blob = V(x, y, 4, 331) * 0.6f + V(x, y, 2, 332) * 0.4f;
+            Color c;
+            if (blob > 0.62f)
+            {
+                c = new Color(1f, 0.8f, 0.87f);
+            }
+            else if (blob > 0.42f)
+            {
+                c = new Color(0.95f, 0.62f, 0.75f);
+            }
+            else
+            {
+                c = new Color(0.8f, 0.43f, 0.58f);
+            }
+            float h = H(x, y, 333);
+            if (h > 0.92f)
+            {
+                c = new Color(1f, 0.94f, 0.96f);
+            }
+            if (h < 0.05f)
+            {
+                c = new Color(0.55f, 0.3f, 0.36f);
+            }
+            return c;
+        }
+
+        /// <summary>Smooth plaster with a soft trowel texture and the odd hairline crack.</summary>
+        private static Color Plaster(int x, int y, Color tint, int seed)
+        {
+            var c = Shade(tint, 0.93f + V(x, y, 8, seed) * 0.08f + (H(x, y, seed + 1) - 0.5f) * 0.05f);
+            if (V(x, y, 4, seed + 2) > 0.8f)
+            {
+                c = Shade(c, 1.04f);
+            }
+            if (H(x, y, seed + 3) > 0.985f)
+            {
+                c = Shade(c, 0.85f);
+            }
+            return c;
+        }
+
+        /// <summary>White dressed stone with a bevelled edge, for corners, bands and window frames.</summary>
+        private static Color WhiteTrim(int x, int y)
+        {
+            var c = new Color(0.95f, 0.93f, 0.89f);
+            c = Shade(c, 0.94f + H(x, y, 341) * 0.06f);
+            if (x == 0 || y == 0)
+            {
+                c = Shade(c, 1.04f);
+            }
+            if (x == 15 || y == 15)
+            {
+                c = Shade(c, 0.8f);
+            }
+            return c;
+        }
+
+        /// <summary>Overlapping rows of rounded tiles.</summary>
+        private static Color RoofTiles(int x, int y, Color tint, int seed)
+        {
+            int row = y / 4;
+            int shift = (row % 2) * 2;
+            int tx = (x + shift) & 3;
+            var c = Shade(tint, 0.9f + H(x / 4 + row * 5, 0, seed) * 0.18f);
+            if (y % 4 == 0)
+            {
+                c = Shade(c, 0.62f);
+            }
+            else if (y % 4 == 3)
+            {
+                c = Shade(c, 1.12f);
+            }
+            if (tx == 0)
+            {
+                c = Shade(c, 0.82f);
+            }
+            return c;
+        }
+
+        /// <summary>A four-pane window in a white frame; the panes glow faintly warm after dark.</summary>
+        private static Color32 Window(int x, int y)
+        {
+            bool frame = x <= 1 || x >= 14 || y <= 1 || y >= 14 || x == 7 || x == 8 || y == 7 || y == 8;
+            if (frame)
+            {
+                return Opaque(WhiteTrim(x, y));
+            }
+            float sheen = (x + y) % 9 == 0 ? 0.25f : 0f;
+            var c = Color.Lerp(new Color(0.32f, 0.42f, 0.56f), new Color(0.95f, 0.78f, 0.5f), 0.25f + sheen);
+            return Opaque(c, 0.35f);
+        }
+
         private static Color32 LanternSide(int x, int y)
         {
             bool frame = x <= 1 || x >= 14 || y <= 1 || y >= 14 || x == 7 || x == 8;
@@ -556,7 +738,7 @@ namespace TheShift.World
             return Clear;
         }
 
-        // ---- level 2: the rime spindle ----
+        // ---- cold blocks: basalt, snow, ice, old copper ----
 
         private static Color BasaltSide(int x, int y)
         {

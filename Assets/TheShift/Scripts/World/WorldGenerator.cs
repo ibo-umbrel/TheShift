@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -5,8 +6,8 @@ namespace TheShift.World
 {
     /// <summary>
     /// Builds the sky islands of one level into the level's own region. Each layout is hand-designed from the level's
-    /// concept images (the catalog names the generator: SunsetMeadows is level 1, here; RimeSpindle is level 2, in
-    /// WorldGenerator.RimeSpindle.cs); the shapes, rock strata, caves and planting come from deterministic noise.
+    /// concept images (the catalog names the generator: SunsetMeadows is level 1, here; each later level has its own
+    /// WorldGenerator.<Name>.cs); the shapes, rock strata, caves and planting come from deterministic noise.
     /// Everything is built in the region's own coordinates; GameWorld moves the layout into the world afterwards.
     /// Generation runs as a sequence of short steps so a level can be built while the game keeps running.
     /// </summary>
@@ -50,8 +51,8 @@ namespace TheShift.World
                 case "SunsetMeadows":
                     steps = GenerateSunsetMeadows();
                     break;
-                case "RimeSpindle":
-                    steps = GenerateRimeSpindle();
+                case "BlossomClockTower":
+                    steps = GenerateBlossomClockTower();
                     break;
                 case "ProvingGround":
                     steps = GenerateProvingGround();
@@ -66,6 +67,26 @@ namespace TheShift.World
                 yield return step;
             }
             Result = _layout;
+        }
+
+        /// <summary>
+        /// Cells, in world coordinates, already holding blocks of earlier levels. A level whose start stands on the
+        /// previous summit never writes into them.
+        /// </summary>
+        public Func<int, int, int, bool> OccupiedByEarlierLevels { get; set; }
+
+        /// <summary>Writes a block unless an earlier level already has one in that cell of the world.</summary>
+        private void Put(int x, int y, int z, BlockType type)
+        {
+            if (!_v.InBounds(x, y, z))
+            {
+                return;
+            }
+            if (OccupiedByEarlierLevels != null && OccupiedByEarlierLevels(x + _def.Origin.x, y + _def.Origin.y, z + _def.Origin.z))
+            {
+                return;
+            }
+            _v.SetRaw(x, y, z, type);
         }
 
         /// <summary>Level 1: the golden climb from the low meadow to the summit ruins.</summary>

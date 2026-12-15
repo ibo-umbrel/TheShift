@@ -65,7 +65,7 @@ namespace TheShift.World
             _layout.FinishYaw = 0f;
             Vector2 startXZ = new Vector2(_def.start.x, _def.start.z);
             Vector2 summitXZ = new Vector2(cx + 0.5f, cz + 0.5f);
-            _layout.Islands.Add(new IslandSpec { Name = "Proving ground", Center = startXZ, Top = walkTop, Radius = 2f, Style = IslandStyle.Pipe, Reachable = true, Checkpoint = _def.start });
+            _layout.Islands.Add(new IslandSpec { Name = "Proving ground", Center = startXZ, Top = walkTop, Radius = 2f, Style = IslandStyle.Stone, Reachable = true, Checkpoint = _def.start });
             _layout.Islands.Add(new IslandSpec { Name = "Summit", Center = summitXZ, Top = floor, Radius = plazaRadius, Style = IslandStyle.Summit, Reachable = true, Checkpoint = _def.finish });
             _layout.Banners["Proving ground"] = ("Proving ground", "A test level");
             _layout.Banners["Summit"] = ("Proving summit", "End of the test level");

@@ -1,12 +1,13 @@
 // Scripted playtest of The Shift's web build in headless Chromium, across the continuous climb.
-// 1. Checks the real input path: clicks "Begin the climb", walks with W, jumps, looks with the mouse,
-//    mines with the left button, picks a slot with a number key and places with the right button.
+// 1. Checks the real input path: clicks "Begin the climb" and level 1 in the level select, walks with W, jumps,
+//    looks with the mouse, mines with the left button, picks a slot with a number key and places with the right button.
 // 2. Hands control to the in-game autopilot, which uses the same input layer to gather blocks, fall off on purpose
 //    (on every level, to test the checkpoint), bridge gaps, climb, jump and reach each summit.
 // 3. At each summit with a level after it, watches the cutscene: the next level must stream in during it, the
 //    climb must carry on from where the last level finished, and the level before the previous one must unload.
 //    By default a small test level is added after the last real one (the "streamtest" command), so the move from
-//    level 2 to 3 shows level 1 unloading; set PLAYTEST_STREAMTEST=0 to climb the real levels only.
+//    the next level shows the level before it unloading once the climb has three levels; set PLAYTEST_STREAMTEST=0 to
+//    climb the real levels only.
 // 4. Records frame rate (also during each load), console errors and screenshots, then writes playtest-report.json.
 const fs = require("fs");
 const path = require("path");
@@ -250,10 +251,13 @@ const RESUME_TOLERANCE = 0.6;
     const lastLevel = s.lastLevel;
     log(`levels in the climb: ${lastLevel}${STREAM_TEST ? " (the last is the test level)" : ""}`);
 
-    // Click the real "Begin the climb" button.
+    // Click the real "Begin the climb" button, then level 1 in the level select popup it opens
+    // (LevelSelectScreen: the first slot is 190 px above the centre).
     await h.page.mouse.click(vp.width / 2 - 400 * scale, vp.height / 2 + 140 * scale);
-    s = await h.waitFor((st) => st.state === "Playing", 15000, "the climb to begin after clicking the button").catch(() => null);
-    check("clicking 'Begin the climb' starts level 1", !!s && s.level === 1, s ? `level ${s.level}` : "");
+    await h.page.waitForTimeout(800);
+    await h.page.mouse.click(vp.width / 2, vp.height / 2 - 190 * scale);
+    s = await h.waitFor((st) => st.state === "Playing", 15000, "the climb to begin after choosing level 1").catch(() => null);
+    check("'Begin the climb' then level 1 in the level select starts level 1", !!s && s.level === 1, s ? `level ${s.level}` : "");
     if (!s) {
       await h.send("level 1");
       s = await h.waitFor((st) => st.state === "Playing", 15000, "playing state");

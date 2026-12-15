@@ -2,6 +2,30 @@
 
 All notable changes to The Shift. The newest version is at the top.
 
+## Unreleased
+
+**New: level 2, the blossom clock tower, and a level select**
+
+- **Level 2, the blossom clock tower.** From level 1's summit an arched bridge and three petal stones lead onto a
+  wide floating valley of cherry blossom trees and flower meadows, with a stream that pours off its edge and the
+  village of Rosewick. Climb the stair round the great blossom tree to its tree house, cross the sky bridge and wind
+  up the pink clock tower's outside stair, jump the golden ledges past the clock and reach the beacon between the
+  turrets on top. This level is about climbing, with a few short jumps; no building is needed. New blocks (petal
+  turf, rosestone, blossom wood and leaves, pink and lilac plaster, white trim, slate, rose tiles, windows, two
+  flowers) and a new pink and blue morning sky.
+
+- **Level select.** "Begin the climb" now opens a popup with the five planned levels. Levels you have reached can be
+  started; later levels show as locked, and levels not built yet as "Coming soon". The highest level reached is
+  saved on your computer. This replaces the "Continue at level N" button.
+- **The Rime Spindle (level 2) is removed.** It did not reach the quality and look we want, and the blossom
+  clock tower replaces it.
+- **A plan for five levels** (`docs/level-plan.md`): Sunset meadows, the blossom clock tower, a Christmas village,
+  the giant archway and the glass garden, each with its own look and main skill.
+- **New level playbook:** levels are now designed as Minecraft-style fantasy builds on big terrain, with travel
+  across the ground and climbing up, starting from web references (`reference/concept/levels/NNN/refs/`). The
+  reference images for the plan are in `reference/concept/builds/`.
+- Version 1.3.0 and this version cannot join each other's LAN worlds.
+
 ## Version 1.3.0 (7 December 2026)
 
 **New: one continuous climb, level after level**

@@ -27,6 +27,28 @@ namespace TheShift
             Current = Mathf.Clamp(level, First, Last);
         }
 
+        private const string HighestReachedKey = "progress.highestLevel";
+
+        /// <summary>The highest level this player has reached on this machine, kept between sessions.</summary>
+        public static int HighestReached => Mathf.Clamp(PlayerPrefs.GetInt(HighestReachedKey, First), First, Last);
+
+        /// <summary>A level can be picked from the level select once the climb has reached it.</summary>
+        public static bool IsUnlocked(int level)
+        {
+            return level >= First && level <= HighestReached;
+        }
+
+        /// <summary>Remembers that the climb reached this level, so the level select opens it from now on.</summary>
+        public static void RecordReached(int level)
+        {
+            if (level <= PlayerPrefs.GetInt(HighestReachedKey, First))
+            {
+                return;
+            }
+            PlayerPrefs.SetInt(HighestReachedKey, level);
+            PlayerPrefs.Save();
+        }
+
         /// <summary>How long this level's evening takes to turn to night.</summary>
         public static float DayLengthSeconds => CurrentDefinition != null ? CurrentDefinition.dayLengthSeconds : 420f;
     }

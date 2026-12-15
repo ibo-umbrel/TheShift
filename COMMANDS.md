@@ -108,7 +108,8 @@ Generates every level's world in the Editor, each one placed on the summit of th
 islands on the climb, the route waypoints, the spawn, the beacon, the glowing blocks and how close the whale's
 paths come to any block. It also checks that each level starts exactly on the previous level's finish, that the
 route's jumps are within reach, how long generation and meshing take, and that each level differs enough from
-every earlier one (see `docs/level-playbook.md`). Add `-streamtest` to include the small test level 3.
+every earlier one (see `docs/level-playbook.md`). Add `-streamtest` to include the small test level after the
+last real one.
 
 ```powershell
 & $Unity -batchmode -nographics -quit -projectPath . -executeMethod TheShift.EditorTools.WorldCheck.Run -logFile Builds/test-logs/worldcheck.log
@@ -117,7 +118,8 @@ every earlier one (see `docs/level-playbook.md`). Add `-streamtest` to include t
 ## Level concept images
 
 Renders each level's concept boards (overview, silhouette against earlier levels, palette, maneuver plan, landmark)
-with Blender into `reference/concept/levels/NNN/`. Pass a level number, or `all`:
+with Blender into `reference/concept/levels/NNN/`. Web references for a level go in `reference/concept/levels/NNN/refs/`
+(see `docs/level-playbook.md`, section 1). Pass a level number, or `all`:
 
 ```powershell
 & "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" -b --factory-startup -P Tools/blender/make_level_concepts.py -- all
@@ -135,10 +137,11 @@ cd Tools/playtest; npm install; cd ../..
 They use an installed Playwright Chromium if there is one, otherwise Microsoft Edge. The server uses port 8765; set
 `PLAYTEST_PORT` when that port is taken or reserved by Windows.
 
-**Full playtest of the continuous climb.** Clicks "Begin the climb", checks walking, jumping, looking, mining,
-choosing a slot and placing with the real keyboard and mouse, then lets the autopilot climb level 1, ride the summit
-cutscene into level 2, climb that, and go on into a small test level 3 (so level 1 can be seen unloading), then goes
-back to the title. At each summit it checks that the next level loaded during the cutscene, that the climb resumed
+**Full playtest of the continuous climb.** Clicks "Begin the climb" and level 1 in the level select popup, checks
+walking, jumping, looking, mining, choosing a slot and placing with the real keyboard and mouse, then lets the
+autopilot climb every level, riding each summit cutscene into the next, and go on into a small test level after the
+last real one (with three or more levels loaded in turn, the level before the previous one is seen unloading), then
+goes back to the title. At each summit it checks that the next level loaded during the cutscene, that the climb resumed
 on the previous level's finish, that the checkpoint moved there, and that only two levels stay loaded. It also
 checks the falls and respawns on every level, a tuft reacting, no rescue teleports, 60 fps (during the cutscenes
 too) and no console errors. Results go to `Tools/playtest/output/playtest-report.json`.
@@ -147,7 +150,7 @@ too) and no console errors. Results go to `Tools/playtest/output/playtest-report
 node Tools/playtest/playtest.js
 ```
 
-With another port, a longer time limit for the whole climb (minutes, default 50), and without the test level 3:
+With another port, a longer time limit for the whole climb (minutes, default 50), and without the test level:
 
 ```powershell
 $env:PLAYTEST_PORT = "9765"; $env:PLAYTEST_MINUTES = "70"; $env:PLAYTEST_STREAMTEST = "0"; node Tools/playtest/playtest.js
@@ -174,13 +177,14 @@ line and a `[TheShift test] TRANSITION` line per summit:
 .\Builds\Windows\TheShift.exe -autoplay -logFile Builds/test-logs/autoplay.log
 ```
 
-**The same with the small test level 3 added**, so level 1 unloads at level 2's summit, sped up two times:
+**The same with the small test level added** after the last real level, sped up two times:
 
 ```powershell
 .\Builds\Windows\TheShift.exe -autoplay -streamtest -timescale 2 -logFile Builds/test-logs/autoplay-stream.log
 ```
 
-**Start at a later level** (it loads that level and the one before it), here level 2:
+**Start at a later level** (it loads that level and the one before it). Only levels in the level catalog exist
+(levels 1 and 2 at the moment):
 
 ```powershell
 .\Builds\Windows\TheShift.exe -autoplay -level 2 -logFile Builds/test-logs/autoplay-level2.log
@@ -188,7 +192,7 @@ line and a `[TheShift test] TRANSITION` line per summit:
 
 **Fall checks** of one level, ending with a `[TheShift test] FALLTEST` line: the fall line lies below every block,
 high drops onto blocks do not start the fall, and three falls in a row each respawn at the level's checkpoint, its
-start (add `-level 2` for level 2):
+start (add `-level N` for a later level):
 
 ```powershell
 .\Builds\Windows\TheShift.exe -falltest -logFile Builds/test-logs/falltest.log
@@ -202,7 +206,7 @@ silent stretch, every stretch of invalid (NaN) samples and every cut in the ambi
 .\Builds\Windows\TheShift.exe -autoplay -audiowatch -logFile Builds/test-logs/audio.log
 ```
 
-**Screenshot tour** into a folder (add `-level 2` for level 2):
+**Screenshot tour** into a folder (add `-level N` for a later level):
 
 ```powershell
 .\Builds\Windows\TheShift.exe -screenshots Builds/test-logs/shots

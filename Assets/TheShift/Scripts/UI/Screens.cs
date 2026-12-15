@@ -50,13 +50,11 @@ namespace TheShift.UI
 
     public sealed class TitleScreen : MenuScreen
     {
-        /// <summary>Called with the level whose climb to begin.</summary>
-        public Action<int> OnBeginLevel;
+        /// <summary>Called when "Begin the climb" is pressed: the level select opens.</summary>
+        public Action OnBegin;
         public Action OnQuit;
         public Action OnJoinLan;
         private readonly UIButton _begin;
-        private readonly UIButton _continue;
-        private int _continueLevel;
         private readonly UIButton _join;
         private readonly RectTransform _loading;
         private readonly RectTransform _loadingFill;
@@ -77,17 +75,13 @@ namespace TheShift.UI
             levels.ShadowColor = new Color(0.15f, 0.06f, 0.05f, 0.9f);
 
             _begin = new UIButton(Root, "Begin the climb", new Vector2(0.5f, 0.5f), new Vector2(-400f, -140f), new Vector2(456f, 96f), 4f);
-            _begin.OnClick = () => OnBeginLevel?.Invoke(Levels.First);
+            _begin.OnClick = () => OnBegin?.Invoke();
             Menu.Add(_begin);
-            // Back on the title partway up the climb: carry on from the start of the level reached.
-            _continue = new UIButton(Root, "Continue", new Vector2(0.5f, 0.5f), new Vector2(-400f, -244f), new Vector2(456f, 84f), 4f);
-            _continue.OnClick = () => OnBeginLevel?.Invoke(_continueLevel);
-            Menu.Add(_continue);
 #if !UNITY_WEBGL
-            _join = new UIButton(Root, "Join a LAN game", new Vector2(0.5f, 0.5f), new Vector2(-400f, -340f), new Vector2(400f, 72f), 3f);
+            _join = new UIButton(Root, "Join a LAN game", new Vector2(0.5f, 0.5f), new Vector2(-400f, -244f), new Vector2(400f, 72f), 3f);
             _join.OnClick = () => OnJoinLan?.Invoke();
             Menu.Add(_join);
-            var quit = new UIButton(Root, "Quit", new Vector2(0.5f, 0.5f), new Vector2(-400f, -424f), new Vector2(300f, 72f), 3f);
+            var quit = new UIButton(Root, "Quit", new Vector2(0.5f, 0.5f), new Vector2(-400f, -328f), new Vector2(300f, 72f), 3f);
             quit.OnClick = () => OnQuit?.Invoke();
             Menu.Add(quit);
 #endif
@@ -105,23 +99,80 @@ namespace TheShift.UI
         {
             _loading.gameObject.SetActive(!done);
             _begin.Root.gameObject.SetActive(done);
-            _continue.Root.gameObject.SetActive(done && _continueLevel > Levels.First);
             _join?.Root.gameObject.SetActive(done);
             _loadingFill.sizeDelta = new Vector2(420f * progress, 14f);
-        }
-
-        /// <summary>Offers to carry on from the start of a level past the first (hidden for level 1).</summary>
-        public void SetContinueLevel(int level)
-        {
-            _continueLevel = level;
-            _continue.Label.Text = $"Continue at level {level}";
-            _continue.Root.gameObject.SetActive(_begin.Root.gameObject.activeSelf && level > Levels.First);
         }
 
         /// <summary>Replaces the tagline with a message, such as why a LAN game ended.</summary>
         public void SetNotice(string text)
         {
             _tagline.Text = text;
+        }
+    }
+
+    /// <summary>
+    /// The popup that opens after "Begin the climb": one slot per planned level. Levels the player has reached can be
+    /// started; later levels in the catalog show as locked, and planned levels not built yet as coming soon.
+    /// </summary>
+    public sealed class LevelSelectScreen : MenuScreen
+    {
+        public const float FirstSlotY = 190f;
+        public const float SlotSpacing = 92f;
+
+        /// <summary>Called with the level whose climb to begin.</summary>
+        public Action<int> OnSelect;
+        public Action OnBack;
+
+        private readonly UIButton[] _slots = new UIButton[GameConfig.PlannedLevelCount];
+
+        public LevelSelectScreen(Transform canvas)
+        {
+            CreateRoot(canvas, "Level select");
+            var dim = UIFactory.Stretch("Dim", Root);
+            UIFactory.Image(dim, UIArt.Solid, new Color(0.05f, 0.03f, 0.05f, 0.55f));
+            var heading = UIFactory.Label("Heading", Root, new Vector2(0.5f, 0.5f), new Vector2(0f, 330f), new Vector2(900f, 80f), "Choose a level", 6f, UIArt.Cream, TextAlign.Center, true);
+            heading.ShadowColor = new Color(0.12f, 0.05f, 0.03f, 0.9f);
+            var help = UIFactory.Label("Help", Root, new Vector2(0.5f, 0.5f), new Vector2(0f, 262f), new Vector2(1200f, 30f), "Reach a summit to open the next level", 2f, new Color(1f, 0.9f, 0.75f, 0.85f), TextAlign.Center);
+            help.ShadowColor = new Color(0f, 0f, 0f, 0.8f);
+
+            for (int i = 0; i < _slots.Length; i++)
+            {
+                int level = Levels.First + i;
+                var slot = new UIButton(Root, $"Level {level}", new Vector2(0.5f, 0.5f), new Vector2(0f, FirstSlotY - i * SlotSpacing), new Vector2(760f, 80f), 3f);
+                slot.OnClick = () => OnSelect?.Invoke(level);
+                _slots[i] = slot;
+                Menu.Add(slot);
+            }
+            var back = new UIButton(Root, "Back", new Vector2(0.5f, 0.5f), new Vector2(0f, FirstSlotY - _slots.Length * SlotSpacing - 24f), new Vector2(320f, 72f), 3f);
+            back.OnClick = () => OnBack?.Invoke();
+            Menu.Add(back);
+        }
+
+        /// <summary>Refreshes every slot from the catalog and the player's progress, then fades in.</summary>
+        public override void Show()
+        {
+            for (int i = 0; i < _slots.Length; i++)
+            {
+                int level = Levels.First + i;
+                LevelDefinition definition = LevelCatalog.Get(level);
+                UIButton slot = _slots[i];
+                if (definition == null)
+                {
+                    slot.Label.Text = $"{level}  ·  Coming soon";
+                    slot.Interactable = false;
+                }
+                else if (!Levels.IsUnlocked(level))
+                {
+                    slot.Label.Text = $"{level}  ·  {definition.name}  ·  locked";
+                    slot.Interactable = false;
+                }
+                else
+                {
+                    slot.Label.Text = $"{level}  ·  {definition.name}";
+                    slot.Interactable = true;
+                }
+            }
+            base.Show();
         }
     }
 

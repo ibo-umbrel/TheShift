@@ -15,6 +15,10 @@ namespace TheShift
         // The sea of clouds far below the islands.
         public const float CloudSeaHeight = -46f;
 
+        // How many levels the climb is planned to have (docs/level-plan.md). The level select shows this many slots;
+        // levels not yet in the catalog show as coming soon.
+        public const int PlannedLevelCount = 5;
+
         // How long each level's evening lasts is set per level in the level catalog.
         public const float TitleTimeOfDay = 0.03f;
 

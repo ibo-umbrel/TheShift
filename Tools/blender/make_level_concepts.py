@@ -4,7 +4,7 @@ Renders The Shift's level concept images in Blender, offline, from code only (no
 Run headless from the project folder:
     blender -b --factory-startup -P Tools/blender/make_level_concepts.py -- <level> [output root]
 
-<level> is a level number (1, 2) or "all". Images go to <output root>/<NNN>/ (default reference/concept/levels)
+<level> is a level number or "all" (every level in PALETTES). Images go to <output root>/<NNN>/ (default reference/concept/levels)
 as PNG, named <NNN>-<two-digit index>-<what>.png so they sort in reading order:
 
     01-overview    the level as a whole, from where the climb is seen best
@@ -16,7 +16,10 @@ as PNG, named <NNN>-<two-digit index>-<what>.png so they sort in reading order:
 Level 1 already had painted concept art (references/concept): its overview and landmark are converted from those
 images to PNG, and its silhouette, palette and maneuver plan are drawn here like every later level's.
 The level numbers below mirror the level catalog (Assets/TheShift/Resources/Levels/LevelCatalog.json) and the
-generators (WorldGenerator.cs, WorldGenerator.RimeSpindle.cs); see docs/level-playbook.md for the workflow.
+generators (WorldGenerator.cs and one WorldGenerator.<Name>.cs per later level); see docs/level-playbook.md for the
+workflow. Level 2's overview and landmark are rendered from blocky stand-ins built from its generator's numbers.
+Each new level adds its PALETTES entry, a draw_lN silhouette, a maneuver plan branch and its overview and
+landmark renders here.
 """
 
 import math
@@ -46,69 +49,26 @@ def level1_islands():
     ]
 
 
-L2_ORIGIN = (124, 127, 142)
-PIPE_R = 2.3
-TOOTH_R = 1.5
+L2_ORIGIN = (120, 106, 97)
 
 
-def snap(p):
-    return (math.floor(p[0]) + 0.5, math.floor(p[1]) + 0.5)
-
-
-def heading(deg):
-    a = math.radians(deg)
-    return (math.cos(a), math.sin(a))
-
-
-def level2_layout():
-    """The rime spindle's route, worked out the same way WorldGenerator.GenerateRimeSpindle does, in world units."""
-    ox, oy, oz = L2_ORIGIN
-    start = (20.5, 27.5)
-    top = 19
-    spindle = (103.5, 120.5)
-    crown = 73
-    stops = []  # (kind, x, z, top, radius)
-    gate_dir = heading(22)
-    gate_end = (start[0] + gate_dir[0] * 9.5, start[1] + gate_dir[1] * 9.5)
-    stops.append(("gate", gate_end[0], gate_end[1], top, 1.5))
-    at, boundary = gate_end, 0.0
-    for h in (22, 18, 26, 20, 28, 22, 24):
-        d = heading(h)
-        at = snap((at[0] + d[0] * (boundary + 1.9 + PIPE_R + 0.35), at[1] + d[1] * (boundary + 1.9 + PIPE_R + 0.35)))
-        boundary = PIPE_R + 0.35
-        top += 1
-        stops.append(("pipe", at[0], at[1], top, PIPE_R))
-    d = heading(24)
-    shelf = snap((at[0] + d[0] * (boundary + 2.2 + 8.5), at[1] + d[1] * (boundary + 2.2 + 8.5)))
-    stops.append(("shelf", shelf[0], shelf[1], top, 8.5))
-    beam_x = math.floor(shelf[0])
-    beam_z0 = math.floor(shelf[1] + 8.5)
-    beam_z1 = beam_z0 + 22
-    tooth, boundary = (shelf[0], beam_z1), 0.0
-    for rise, gap in zip((-2, -2, 1, 1, 1, 1), (2.4, 2.4, 1.8, 1.8, 1.8, 1.8)):
-        tooth = snap((tooth[0], tooth[1] + boundary + gap + TOOTH_R))
-        boundary = TOOTH_R
-        top += rise
-        stops.append(("tooth", tooth[0], tooth[1], top, TOOTH_R))
-    first = snap((tooth[0], tooth[1] + boundary + 1.7 + PIPE_R + 0.35))
-    ring_r = math.hypot(first[0] - spindle[0], first[1] - spindle[1])
-    ang = math.atan2(first[1] - spindle[1], first[0] - spindle[0])
-    step = 2 * math.asin((1.4 + 2 * (PIPE_R + 0.35)) * 0.5 / ring_r)
-    for i in range(9):
-        p = first if i == 0 else snap((spindle[0] + math.cos(ang) * ring_r, spindle[1] + math.sin(ang) * ring_r))
-        top += 1
-        stops.append(("ring", p[0], p[1], top, PIPE_R))
-        ang -= step
-    ang += step
-    world = lambda x, z, y: (x + ox, z + oz, y + oy)
+def level2_parts():
+    """Level 2, from WorldGenerator.BlossomClockTower.cs, in level 2's own block coordinates (add L2_ORIGIN)."""
     return {
-        "start": world(start[0], start[1], 19),
-        "stops": [(k, x + ox, z + oz, t + oy, r) for (k, x, z, t, r) in stops],
-        "beam": (beam_x + ox, beam_z0 + oz, beam_z1 + oz, 19 + 8 + oy - 1),
-        "spindle": world(spindle[0], spindle[1], crown),
-        "ledge_start": (ang, top + 1 + oy),
-        "ring_r": ring_r,
+        "bridge": (28, 44, 72, 40),                  # from x, to x, z, floor
+        "stones": [(49, 72, 41), (56, 72, 42), (63, 72, 43)],   # x, z, top
+        "valley": (128, 104, 64, 46),                # centre x, z, radius, ground
+        "village": (104.5, 96.5),
+        "tree": (122, 118, 66),                      # x, z, deck
+        "tower": (152, 130, 5, 108),                 # x, z, half width, terrace floor
+        "ledges": [(146, 132.5, 100), (146, 128.5, 101)],
+        "stream_x": 92,
     }
+
+
+def l2_world(x, z, y):
+    ox, oy, oz = L2_ORIGIN
+    return x + ox, z + oz, y + oy
 
 
 PALETTES = {
@@ -118,13 +78,17 @@ PALETTES = {
                    ("Ochre rock", (0.78, 0.52, 0.28)), ("Rust rock", (0.6, 0.3, 0.2)), ("Pale rock", (0.85, 0.75, 0.58)),
                    ("Sand", (0.88, 0.78, 0.56)), ("Leaves", (0.3, 0.48, 0.2)), ("Skyglass", (0.45, 0.95, 0.9)),
                    ("Lantern", (1.0, 0.7, 0.35))],
+        "preset": "Sunset",
         "sky": [("zenith", "#3E5C9C"), ("horizon", "#FFA463"), ("low", "#F0A68C"), ("sun", "#FFB86E"), ("night", "#0D0F2B")],
     },
     2: {
-        "title": "Level 2 · The rime spindle",
-        "blocks": [("Basalt", (0.2, 0.22, 0.27)), ("Snow", (0.92, 0.95, 1.0)), ("Packed ice", (0.7, 0.86, 0.96)),
-                   ("Old copper", (0.35, 0.66, 0.58)), ("Frost lantern", (0.38, 0.72, 1.0)), ("Icicle", (0.82, 0.92, 1.0))],
-        "sky": [("zenith", "#4F7FBF"), ("horizon", "#D8E9F2"), ("low", "#A9C6DA"), ("sun", "#F4F1E6"), ("night", "#0B1830")],
+        "title": "Level 2 · The blossom clock tower",
+        "blocks": [("Petal turf", (0.93, 0.66, 0.74)), ("Rosestone", (0.78, 0.55, 0.58)), ("Blossom log", (0.36, 0.22, 0.24)),
+                   ("Blossom leaves", (0.98, 0.72, 0.82)), ("Pink plaster", (0.95, 0.68, 0.76)), ("Lilac plaster", (0.76, 0.66, 0.9)),
+                   ("White trim", (0.96, 0.94, 0.92)), ("Slate", (0.34, 0.36, 0.46)), ("Rose tile", (0.82, 0.38, 0.46)),
+                   ("Window", (1.0, 0.86, 0.6))],
+        "preset": "Blossom",
+        "sky": [("zenith", "#6E9BD6"), ("horizon", "#FFC9D6"), ("low", "#F7B7C8"), ("sun", "#FFE8D0"), ("night", "#05061A")],
     },
 }
 
@@ -267,139 +231,6 @@ def render(scene, path):
     print("wrote", path)
 
 
-# ---------------------------------------------------------------- level 2 geometry
-
-def build_rime_spindle(detail=True):
-    L = level2_layout()
-    basalt = material("Basalt", (0.2, 0.22, 0.27), roughness=0.9)
-    snow = material("Snow", (0.92, 0.95, 1.0), roughness=0.6)
-    ice = material("Ice", (0.7, 0.86, 0.96), roughness=0.15)
-    copper = material("Copper", (0.35, 0.66, 0.58), roughness=0.5)
-    lantern = material("Frost lantern", (0.38, 0.72, 1.0), emission=6.0)
-    gold = material("Level 1 summit", (0.86, 0.72, 0.45))
-    # Level 1's summit plaza, where the climb starts, as a warm rounded island.
-    sx, sz, sy = L["start"]
-    cylinder(sx - 4, sz - 1.5, sy - 1, 14, 30, gold, verts=24, taper=0.9)
-    for kind, x, z, t, r in L["stops"]:
-        if kind == "shelf":
-            cylinder(x, z, t, r, 1.5, ice, verts=28)
-            if detail:
-                for i in range(18):
-                    a = i / 18 * math.tau
-                    bpy.ops.mesh.primitive_cone_add(vertices=5, radius1=0.25, radius2=0.0, depth=2.5,
-                                                    location=to_blender(x + math.cos(a) * r * 0.8, z + math.sin(a) * r * 0.8, t - 2.6))
-                    o = bpy.context.object
-                    o.rotation_euler = (math.pi, 0, 0)
-                    o.data.materials.append(ice)
-        else:
-            depth = 12 + (hash(kind + str(int(x))) % 10)
-            cylinder(x, z, t, r, depth, basalt, verts=10, cap=snow, taper=0.35)
-    bx, bz0, bz1, by = L["beam"]
-    shelf_top = [s for s in L["stops"] if s[0] == "shelf"][0][3]
-    for a, b in ((0, 5), (7, 11), (13, 17), (19, 22)):
-        box(bx, bx + 2, bz0 + a, bz0 + b, shelf_top - 0.8, shelf_top + 0.2, copper)
-    for k in range(0, 23, 6):
-        box(bx - 1, bx - 0.5, bz0 + k, bz0 + k + 0.5, shelf_top, shelf_top + 7, copper)
-        box(bx + 2.5, bx + 3, bz0 + k, bz0 + k + 0.5, shelf_top, shelf_top + 7, copper)
-        box(bx - 1, bx + 3, bz0 + k, bz0 + k + 0.5, shelf_top + 6.5, shelf_top + 7, copper)
-    cx, cz, crown = L["spindle"]
-    # The spindle: a fluted column, tapering to a point below.
-    import bmesh
-    mesh = bpy.data.meshes.new("Spindle")
-    bm = bmesh.new()
-    rings = []
-    n = 96
-    for level, (y, scale) in enumerate([(crown, 1.0), (crown - 45, 1.0), (crown - 60, 0.75), (crown - 72, 0.3), (crown - 80, 0.05)]):
-        ring = []
-        for i in range(n):
-            a = i / n * math.tau
-            r = (7.6 + 0.55 * (0.5 + 0.5 * math.cos(a * 12))) * scale
-            ring.append(bm.verts.new(to_blender(cx + math.cos(a) * r, cz + math.sin(a) * r, y)))
-        rings.append(ring)
-    for r0, r1 in zip(rings, rings[1:]):
-        for i in range(n):
-            bm.faces.new((r0[i], r0[(i + 1) % n], r1[(i + 1) % n], r1[i]))
-    bm.faces.new(rings[0])
-    bm.to_mesh(mesh)
-    bm.free()
-    o = bpy.data.objects.new("Spindle", mesh)
-    bpy.context.collection.objects.link(o)
-    o.data.materials.append(basalt)
-    # The ledge spiralling clockwise up to the crown, with gaps.
-    ang, y = L["ledge_start"]
-    step_a = 2 / 9.7
-    i = 0
-    while y < crown:
-        if i in (7, 15, 23, 30):
-            ang -= step_a
-            i += 0.5
-        y += 1
-        a0, a1 = ang - step_a, ang
-        mid = (a0 + a1) / 2
-        px, pz = cx + math.cos(mid) * 9.7, cz + math.sin(mid) * 9.7
-        bpy.ops.mesh.primitive_cube_add(size=1, location=to_blender(px, pz, y - 0.5))
-        b = bpy.context.object
-        b.scale = (3.0, 2.1, 1.6)
-        b.rotation_euler = (0, 0, mid + math.pi / 2)
-        b.data.materials.append(snow)
-        if int(i) % 9 == 4 and detail:
-            bpy.ops.mesh.primitive_cube_add(size=0.6, location=to_blender(cx + math.cos(mid) * 10.8, cz + math.sin(mid) * 10.8, y + 0.5))
-            bpy.context.object.data.materials.append(lantern)
-        ang = a0
-        i = int(i) + 1
-    # The crown: dais, frost posts, tall rim pipes and the beacon column.
-    cylinder(cx, cz, crown + 1, 3, 1, ice, verts=4)
-    for k in range(6):
-        a = (k + 0.5) / 6 * math.tau
-        px, pz = cx + math.cos(a) * 5, cz + math.sin(a) * 5
-        box(px - 0.3, px + 0.3, pz - 0.3, pz + 0.3, crown + 1, crown + 3, copper)
-        bpy.ops.mesh.primitive_cube_add(size=0.7, location=to_blender(px, pz, crown + 3.4))
-        bpy.context.object.data.materials.append(lantern)
-    for k, h in enumerate((18, 9, 24, 13, 7)):
-        a = ang + 0.9 + k
-        if abs(((math.degrees(a) + 180) % 360) - 180) < 30:
-            continue
-        cylinder(cx + math.cos(a) * 6.4, cz + math.sin(a) * 6.4, crown + h, 1.1, h, basalt, verts=8, cap=snow)
-    beam = material("Beacon", (1.0, 0.85, 0.55), emission=8.0)
-    bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.8, depth=260, location=to_blender(cx, cz, crown + 3 + 130))
-    bpy.context.object.data.materials.append(beam)
-    if detail:
-        # Lone pipes around the spindle, and the tall bourdon pipe.
-        for k in range(16):
-            a = k / 16 * math.tau + 0.3
-            dist = 30 + (k * 37 % 30)
-            px, pz = cx + math.cos(a) * dist, cz + math.sin(a) * dist
-            if math.hypot(px - L["start"][0], pz - L["start"][1]) < 20:
-                continue
-            h = 20 + (k * 53 % 50)
-            cylinder(px, pz, L2_ORIGIN[1] + h, 1.2 + (k % 3) * 0.7, 18 + (k % 4) * 6, basalt, verts=9, cap=snow, taper=0.4)
-        cylinder(cx - 21, cz + 14, L2_ORIGIN[1] + 62, 2.6, 40, basalt, verts=12, cap=snow, taper=0.3)
-    return L
-
-
-def l2_overview(out):
-    scene = reset()
-    sky_gradient(scene, [(0.66, 0.78, 0.86), (0.85, 0.91, 0.95), (0.31, 0.5, 0.75)])
-    L = build_rime_spindle()
-    cloud = material("Cloud sea", (0.9, 0.93, 0.97), roughness=1)
-    bpy.ops.mesh.primitive_plane_add(size=4000, location=to_blender(200, 200, 20))
-    bpy.context.object.data.materials.append(cloud)
-    sun(scene, (math.radians(70), 0, math.radians(200)), 3.5, (0.96, 0.95, 0.9))
-    cx, cz, crown = L["spindle"]
-    camera(scene, to_blender(cx - 130, cz - 140, crown - 10), to_blender(cx - 35, cz - 45, crown - 22), lens=30)
-    render(scene, out)
-
-
-def l2_landmark(out):
-    scene = reset()
-    sky_gradient(scene, [(0.18, 0.33, 0.38), (0.55, 0.7, 0.82), (0.05, 0.1, 0.2)])
-    L = build_rime_spindle(detail=True)
-    sun(scene, (math.radians(80), 0, math.radians(160)), 1.2, (0.8, 0.86, 1.0))
-    cx, cz, crown = L["spindle"]
-    camera(scene, to_blender(cx + 14, cz - 16, crown + 6), to_blender(cx, cz, crown + 4), lens=24)
-    render(scene, out)
-
-
 # ---------------------------------------------------------------- boards shared by every level
 
 def board_scene(title, background=(0.06, 0.07, 0.1)):
@@ -425,7 +256,7 @@ def palette_board(level, out):
         bpy.context.object.data.materials.append(m)
         text(name, x, 3, 1, 2.0, cream)
         text("#%02X%02X%02X" % tuple(int(v * 255) for v in rgb), x, -0.5, 1, 1.7, cream)
-    text("Sky preset (DayNightCycle): " + ("Sunset" if level == 1 else "Frost"), 0, -12, 1, 2.6, cream)
+    text("Sky preset (DayNightCycle): " + p["preset"], 0, -12, 1, 2.6, cream)
     for i, (name, hx) in enumerate(p["sky"]):
         x = -40 + i * 20
         m = material("sky " + name, hex_rgb(hx), flat=True)
@@ -453,7 +284,7 @@ def silhouette_board(level, out):
     def px(x):
         return (x - 200) * scale
     def py(y):
-        return (y - 125) * scale
+        return (y - 132) * scale
 
     def draw_l1(mat, z):
         for name, x, zz, top, r, depth in level1_islands():
@@ -463,18 +294,34 @@ def silhouette_board(level, out):
         poly([(px(117), py(104), z), (px(125), py(104), z), (px(121), py(118), z)], mat)
 
     def draw_l2(mat, z):
-        L = level2_layout()
-        for kind, x, zz, t, r in L["stops"]:
-            depth = 2 if kind == "shelf" else 16
-            poly([(px(x - r), py(t + 1), z), (px(x + r), py(t + 1), z), (px(x + r * 0.6), py(t - depth), z), (px(x - r * 0.6), py(t - depth), z)], mat)
-        bx, bz0, bz1, by = L["beam"]
-        cx, cz, crown = L["spindle"]
-        poly([(px(cx - 8), py(crown), z), (px(cx + 8), py(crown), z), (px(cx + 8), py(crown - 45), z), (px(cx + 2), py(crown - 78), z), (px(cx - 2), py(crown - 78), z), (px(cx - 8), py(crown - 45), z)], mat)
-        for k, h in enumerate((18, 9, 24, 13, 7)):
-            off = (-6, -3, 2, 5, 7)[k]
-            poly([(px(cx + off - 1), py(crown + h), z), (px(cx + off + 1), py(crown + h), z), (px(cx + off + 1), py(crown), z), (px(cx + off - 1), py(crown), z)], mat)
-        poly([(px(cx - 23), py(L2_ORIGIN[1] + 62), z), (px(cx - 19), py(L2_ORIGIN[1] + 62), z), (px(cx - 20), py(L2_ORIGIN[1] + 22), z), (px(cx - 22), py(L2_ORIGIN[1] + 22), z)], mat)
+        parts = level2_parts()
+        def w(x, y):
+            wx, _, wy = l2_world(x, 0, y)
+            return px(wx), py(wy)
+        def quad(x0, x1, y0, y1):
+            a, b = w(x0, y0), w(x1, y1)
+            poly([(a[0], a[1], z), (b[0], a[1], z), (b[0], b[1], z), (a[0], b[1], z)], mat)
+        x0, x1, bz, floor = parts["bridge"]
+        quad(x0, x1, floor - 1, floor + 1)
+        for x, _, top in parts["stones"]:
+            poly([(*w(x - 2.3, top), z), (*w(x + 2.3, top), z), (*w(x, top - 8), z)], mat)
+        cx, _, r, ground = parts["valley"]
+        left, right = 68, cx + r
+        poly([(*w(left, ground - 2), z), (*w(right, ground), z), (*w(cx + r * 0.5, ground - 22), z), (*w(cx, ground - 40), z),
+              (*w(left + 10, ground - 18), z)], mat)
+        tx, _, deck = parts["tree"]
+        quad(tx - 2.5, tx + 2.5, ground, deck + 16)
+        quad(tx - 7, tx + 7, deck - 1, deck)
+        poly([(*w(tx - 18, deck + 9), z), (*w(tx - 8, deck + 21), z), (*w(tx + 8, deck + 22), z), (*w(tx + 18, deck + 10), z),
+              (*w(tx, deck + 6), z)], mat)
+        wx, _, half, top = parts["tower"]
+        quad(wx - half, wx + half + 1, ground, top + 2)
+        for sx in (-1, 1):
+            t = wx + sx * (half - 1)
+            quad(t - 1.5, t + 1.5, top, top + 7)
+            poly([(*w(t - 2.5, top + 7), z), (*w(t + 2.5, top + 7), z), (*w(t, top + 14), z)], mat)
 
+    # Add a draw_lN for each new level, drawn from the same numbers as its generator.
     drawers = {1: draw_l1, 2: draw_l2}
     for earlier in range(1, level):
         drawers[earlier](grey, 0.0)
@@ -524,47 +371,140 @@ def maneuver_board(level, out):
             line(a, b, build, 0.7)
         text("Orange: gaps and walls crossed by building (mine blocks, bridge, stair, pillar).", 0, -34, 1, 2.0, cream)
         text("Rises of 6 to 38 blocks between islands; one long cave stair inside the spire.", 0, -38, 1, 2.0, cream)
-    else:
-        L = level2_layout()
-        cx, cz, crown = L["spindle"]
-        # Fit the route between the title and the notes.
-        xs = [L["start"][0], cx - 12, cx + 12] + [st[1] for st in L["stops"]]
-        zs = [L["start"][1], cz - 12, cz + 12] + [st[2] for st in L["stops"]]
-        s = min(120 / (max(xs) - min(xs)), 58 / (max(zs) - min(zs)))
-        ox = -(max(xs) + min(xs)) / 2 * s
-        oy = -(max(zs) + min(zs)) / 2 * s + 2
-        q = lambda x, z: (ox + x * s, oy + z * s)
-        start = q(L["start"][0], L["start"][1])
-        disc(start[0], start[1], 14 * s, island)
-        text("start: level 1's summit", start[0] + 7, start[1] - 1, 1, 1.6, cream, align="LEFT")
-        prev = start
-        for i, (kind, x, z, t, r) in enumerate(L["stops"]):
-            c = q(x, z)
-            disc(c[0], c[1], max(0.8, r * s), island)
-            line(prev, c, walk if kind == "gate" else jump, 0.45)
-            if kind != "gate":
-                rise = t - (L["stops"][i - 1][3] if i > 0 else t)
-                if rise:
-                    text(f"{rise:+d}", c[0] + 1.6, c[1] + 0.6, 1, 1.3, cream)
-            prev = c
-        bx, bz0, bz1, by = L["beam"]
-        for a, b in ((0, 5), (7, 11), (13, 17), (19, 22)):
-            line(q(bx + 1, bz0 + a), q(bx + 1, bz0 + b), walk, 1.0)
-        sp = q(cx, cz)
-        disc(sp[0], sp[1], 8.2 * s, island)
-        # The ledge, round the spindle clockwise, broken where its four gaps are.
-        ang, _ = L["ledge_start"]
-        for k in range(36):
-            a0 = ang - k * 0.21
-            if k in (7, 15, 23, 30):
-                continue
-            p0 = (sp[0] + math.cos(a0) * 9.7 * s, sp[1] + math.sin(a0) * 9.7 * s)
-            p1 = (sp[0] + math.cos(a0 - 0.18) * 9.7 * s, sp[1] + math.sin(a0 - 0.18) * 9.7 * s)
-            line(p0, p1, jump, 0.45)
-        text("spindle ledge: +1 every 2 blocks, 4 gaps", sp[0] + 9.7 * s + 2, sp[1] - 9.7 * s - 2, 1, 1.5, cream, align="LEFT")
-        text("crown", sp[0], sp[1] - 1, 1, 1.5, cream)
-        text("Blue: jumps (7 rising pipes, shelf, 3 beam gaps, 2 drops and 4 climbs on the comb, 9 ring pipes, 4 ledge gaps).", 0, -34, 1, 1.9, cream)
-        text("Basalt is slow to mine and the route gives no blocks: no building, only jumping. Gaps 1 to 2.8 m, rises +1, drops -2.", 0, -38, 1, 1.9, cream)
+    elif level == 2:
+        parts = level2_parts()
+        s, ox, oy = 0.42, -52, -48
+        def q(x, z):
+            return ox + x * s, oy + z * s
+        cx, cz, r, _ = parts["valley"]
+        disc(*q(cx, cz), r * s, island)
+        text("Blossom valley  ground 46", *q(cx, cz - r + 6), 1, 1.6, cream)
+        bx0, bx1, bz, floor = parts["bridge"]
+        line(q(bx0, bz), q(bx1, bz), walk, 0.9)
+        prev = q(bx1, bz)
+        for x, z, top in parts["stones"]:
+            disc(*q(x, z), 2.3 * s, island)
+            line(prev, q(x, z), jump, 0.7)
+            prev = q(x, z)
+        rim = q(70.5, 72.5)
+        line(prev, rim, jump, 0.7)
+        text("Petal stones  +1 each, 2 m gaps", prev[0] - 6, prev[1] + 4, 1, 1.6, cream)
+        lane = [rim, q(84.5, 78.5), q(98.5, 86.5), q(108.5, 94.5), q(119, 115)]
+        for a, b in zip(lane, lane[1:]):
+            line(a, b, walk, 0.7)
+        text("Village and stream bridge", *q(100, 84), 1, 1.6, cream)
+        tx, tz, deck = parts["tree"]
+        disc(*q(tx, tz), 7 * s, build)
+        text(f"Great tree  stair 46 to {deck}", *q(tx - 4, tz + 12), 1, 1.6, cream)
+        wx, wz, half, top = parts["tower"]
+        line(q(tx + 8, 123.5), q(wx - 7, 123.5), walk, 0.7)
+        disc(*q(wx, wz), 7.5 * s, build)
+        for x, z, y in parts["ledges"]:
+            disc(*q(x - 1, z), 1.2 * s, jump)
+        text(f"Clock tower  stair {deck} to 99, ledges, terrace {top}", *q(wx + 2, wz + 12), 1, 1.6, cream)
+        text("Blue: jumps (2 m gaps, +1 rise).  Grey: walks.  Orange: winding stairs, climbed on foot.", 0, -34, 1, 2.0, cream)
+        text("No building needed: the climb is stairs and short hops, 66 blocks up from the bridge.", 0, -38, 1, 2.0, cream)
+    render(scene, out)
+
+
+# ---------------------------------------------------------------- level 2 renders
+
+def build_blossom_clock_tower():
+    """Blocky stand-ins for level 2's valley, tree and tower, in level 2's own coordinates."""
+    parts = level2_parts()
+    turf = material("Petal turf", PALETTES[2]["blocks"][0][1])
+    rose = material("Rosestone", PALETTES[2]["blocks"][1][1])
+    log = material("Blossom log", PALETTES[2]["blocks"][2][1])
+    leaves = material("Blossom leaves", PALETTES[2]["blocks"][3][1])
+    plaster = material("Pink plaster", PALETTES[2]["blocks"][4][1])
+    lilac = material("Lilac plaster", PALETTES[2]["blocks"][5][1])
+    trim = material("White trim", PALETTES[2]["blocks"][6][1])
+    slate = material("Slate", PALETTES[2]["blocks"][7][1])
+    tile = material("Rose tile", PALETTES[2]["blocks"][8][1])
+    water = material("Water", (0.45, 0.7, 0.95), roughness=0.2)
+    gold = material("Gilded", (0.95, 0.78, 0.35), emission=0.6)
+    cx, cz, r, ground = parts["valley"]
+    cylinder(cx, cz, ground, r, 4, turf, verts=48)
+    cylinder(cx, cz, ground - 4, r * 0.98, 36, rose, verts=48, taper=0.85)
+    box(parts["stream_x"] - 1.5, parts["stream_x"] + 1.5, 40, 140, ground - 0.4, ground + 0.05, water)
+    bx0, bx1, bz, floor = parts["bridge"]
+    box(bx0, bx1 + 1, bz - 1, bz + 2, floor - 1, floor + 1, trim)
+    for x, z, top in parts["stones"]:
+        cylinder(x + 0.5, z + 0.5, top + 1, 2.3, 1, turf, verts=12)
+        cylinder(x + 0.5, z + 0.5, top, 2.3, 6, rose, verts=12, taper=0.8)
+    for i, (x, z) in enumerate([(90, 100), (110, 83), (115, 91), (99, 72), (76, 84), (80, 60), (132, 95)]):
+        box(x, x + 7, z, z + 6, ground, ground + 5, lilac if i % 2 else plaster)
+        box(x - 1, x + 8, z - 1, z + 7, ground + 5, ground + 7.5, tile if i % 2 == 0 else slate)
+    for i in range(24):
+        a = i * 2.39996
+        d = 18 + (i * 37 % 40)
+        x, z = cx + math.cos(a) * d, cz + math.sin(a) * d
+        cylinder(x, z, ground + 5, 0.5, 5, log, verts=6)
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=3.8, location=to_blender(x, z, ground + 7))
+        bpy.context.object.scale = (1, 1, 0.7)
+        bpy.context.object.data.materials.append(leaves)
+    tx, tz, deck = parts["tree"]
+    box(tx - 2, tx + 3, tz - 2, tz + 3, ground, deck + 16, log)
+    box(tx - 7, tx + 8, tz - 7, tz + 8, deck - 1, deck, log)
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=13, location=to_blender(tx + 0.5, tz + 0.5, deck + 15))
+    bpy.context.object.scale = (1, 1, 0.5)
+    bpy.context.object.data.materials.append(leaves)
+    box(tx + 8, parts["tower"][0] - 7, 123, 125, deck - 0.5, deck, log)
+    wx, wz, half, top = parts["tower"]
+    box(wx - 7, wx + 8, wz - 7, wz + 8, ground - 4, ground + 2, rose)
+    box(wx - half, wx + half + 1, wz - half, wz + half + 1, ground + 2, top, plaster)
+    for y in range(ground + 11, top, 11):
+        box(wx - half - 0.1, wx + half + 1.1, wz - half - 0.1, wz + half + 1.1, y, y + 1, trim)
+    box(wx - half - 0.1, wx + half + 1.1, wz - half - 0.1, wz + half + 1.1, top, top + 2, trim)
+    for face in range(4):
+        ang = face * math.pi / 2
+        fx = wx + 0.5 + math.sin(ang) * (half + 0.6)
+        fz = wz + 0.5 - math.cos(ang) * (half + 0.6)
+        bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=4.3, depth=0.3, location=to_blender(fx, fz, top - 9))
+        o = bpy.context.object
+        o.rotation_euler = (math.pi / 2, 0, ang)
+        o.data.materials.append(trim)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            t = (wx + sx * (half - 1) + 0.5, wz + sz * (half - 1) + 0.5)
+            box(t[0] - 1.5, t[0] + 1.5, t[1] - 1.5, t[1] + 1.5, top, top + 7, plaster)
+            bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=3.4, radius2=0, depth=7, location=to_blender(t[0], t[1], top + 10.5))
+            bpy.context.object.rotation_euler = (0, 0, math.pi / 4)
+            bpy.context.object.data.materials.append(slate)
+    # The stair wound round the outside, as a band of white steps.
+    h = deck
+    for side in range(3):
+        for i in range(11):
+            h += 1
+            u = -half + i
+            if side == 0:
+                box(wx + u, wx + u + 1, wz - 7, wz - 5, h - 0.5, h + 1, trim)
+            elif side == 1:
+                box(wx + 6, wx + 8, wz + u, wz + u + 1, h - 0.5, h + 1, trim)
+            else:
+                box(wx - u, wx - u + 1, wz + 6, wz + 8, h - 0.5, h + 1, trim)
+    for x, z, y in parts["ledges"]:
+        box(x - 1, x + 1, z - 1, z + 1, y - 0.5, y + 1, gold)
+    cylinder(wx + 0.5, wz + 0.5, top + 3, 0.7, 2, gold, verts=8)
+
+
+def blossom_scene():
+    scene = reset()
+    sky_gradient(scene, [hex_rgb(h) for h in ("#F7B7C8", "#FFC9D6", "#B8C8F0", "#6E9BD6")])
+    sun(scene, (math.radians(55), 0, math.radians(-35)), energy=3.2, colour=(1.0, 0.92, 0.88))
+    build_blossom_clock_tower()
+    return scene
+
+
+def l2_overview(out):
+    scene = blossom_scene()
+    camera(scene, to_blender(30, -40, 130), to_blender(128, 112, 62), lens=28)
+    render(scene, out)
+
+
+def l2_landmark(out):
+    scene = blossom_scene()
+    camera(scene, to_blender(88, 70, 104), to_blender(152, 130, 92), lens=30)
     render(scene, out)
 
 
@@ -591,7 +531,7 @@ def make(level):
         convert("006_06-the-summit.jpg.webp", name(5, "landmark"))
         convert("004_04-waterfall-island.jpg.webp", name(6, "waterfall-island"))
         convert("003_03-crystal-cave.jpg.webp", name(7, "crystal-cave"))
-    else:
+    if level == 2:
         l2_overview(name(1, "overview"))
         l2_landmark(name(5, "landmark"))
     silhouette_board(level, name(2, "silhouette"))
@@ -599,6 +539,6 @@ def make(level):
     maneuver_board(level, name(4, "maneuvers"))
 
 
-levels = [1, 2] if WHICH == "all" else [int(WHICH)]
+levels = sorted(PALETTES) if WHICH == "all" else [int(WHICH)]
 for lv in levels:
     make(lv)

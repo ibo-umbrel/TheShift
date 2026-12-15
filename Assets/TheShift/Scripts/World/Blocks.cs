@@ -28,13 +28,26 @@ namespace TheShift.World
         FlowerWhite,
         Fern,
         Vine,
-        // Level 2, the rime spindle: cold stone, snow, ice and old copper.
+        // Cold blocks: stone, snow, ice and old copper (the test level uses them; kept for a snowy level).
         Basalt,
         Snow,
         PackedIce,
         Verdigris,
         FrostLantern,
         Icicle,
+        // Level 2, the blossom clock tower: blossom trees, petal-strewn turf, plaster, white trim and slate.
+        BlossomTurf,
+        Rosestone,
+        BlossomLog,
+        BlossomLeaves,
+        PinkPlaster,
+        LilacPlaster,
+        WhiteTrim,
+        Slate,
+        RoseTile,
+        Window,
+        FlowerPink,
+        FlowerLilac,
         Count
     }
 
@@ -93,6 +106,20 @@ namespace TheShift.World
         FrostLanternSide,
         FrostLanternTop,
         Icicle,
+        BlossomTurfTop,
+        BlossomTurfSide,
+        Rosestone,
+        BlossomLogSide,
+        BlossomLogTop,
+        BlossomLeaves,
+        PinkPlaster,
+        LilacPlaster,
+        WhiteTrim,
+        Slate,
+        RoseTile,
+        Window,
+        FlowerPink,
+        FlowerLilac,
         Count
     }
 
@@ -198,7 +225,7 @@ namespace TheShift.World
             defs[(int)BlockType.Fern] = Plant("Fern", TexLayer.Fern, new Color(0.3f, 0.5f, 0.22f));
             defs[(int)BlockType.Vine] = Plant("Vine", TexLayer.Vine, new Color(0.3f, 0.45f, 0.2f));
 
-            // Basalt is slow to mine, so level 2's way up is jumping between the pipes rather than building.
+            // Basalt is slow to mine, so a route of basalt is crossed by jumping rather than building.
             defs[(int)BlockType.Basalt] = Cube("Basalt", TexLayer.BasaltTop, TexLayer.BasaltSide, TexLayer.BasaltTop, 2.2f, SoundMaterial.Stone, BlockType.Air, new Color(0.2f, 0.22f, 0.27f));
             defs[(int)BlockType.Snow] = Cube("Snow", TexLayer.Snow, 0.3f, SoundMaterial.Sand, new Color(0.92f, 0.95f, 1f), true);
             defs[(int)BlockType.PackedIce] = Cube("Packed ice", TexLayer.PackedIce, 0.7f, SoundMaterial.Glass, new Color(0.7f, 0.86f, 0.96f), true);
@@ -221,6 +248,22 @@ namespace TheShift.World
             };
             defs[(int)BlockType.Icicle] = Plant("Icicle", TexLayer.Icicle, new Color(0.8f, 0.92f, 1f));
             defs[(int)BlockType.Icicle].Sound = SoundMaterial.Glass;
+
+            // The blossom valley: turf strewn with fallen petals over rose-grey rock, cherry-like trees.
+            defs[(int)BlockType.BlossomTurf] = Cube("Blossom turf", TexLayer.BlossomTurfTop, TexLayer.BlossomTurfSide, TexLayer.Dirt, 0.42f, SoundMaterial.Soft, BlockType.Dirt, new Color(0.86f, 0.62f, 0.7f));
+            defs[(int)BlockType.BlossomTurf].RotateTexture = true;
+            defs[(int)BlockType.Rosestone] = Cube("Rosestone", TexLayer.Rosestone, 1.0f, SoundMaterial.Stone, new Color(0.66f, 0.55f, 0.58f), true);
+            defs[(int)BlockType.BlossomLog] = Cube("Blossom log", TexLayer.BlossomLogTop, TexLayer.BlossomLogSide, TexLayer.BlossomLogTop, 0.85f, SoundMaterial.Wood, BlockType.BlossomLog, new Color(0.36f, 0.22f, 0.22f));
+            defs[(int)BlockType.BlossomLeaves] = Cube("Blossom leaves", TexLayer.BlossomLeaves, 0.2f, SoundMaterial.Plant, new Color(0.96f, 0.66f, 0.78f), true);
+            // The clock tower and the village: plaster walls, white trim, slate and rose roof tiles, lit windows.
+            defs[(int)BlockType.PinkPlaster] = Cube("Pink plaster", TexLayer.PinkPlaster, 1.0f, SoundMaterial.Stone, new Color(0.93f, 0.66f, 0.72f), false);
+            defs[(int)BlockType.LilacPlaster] = Cube("Lilac plaster", TexLayer.LilacPlaster, 1.0f, SoundMaterial.Stone, new Color(0.76f, 0.68f, 0.88f), false);
+            defs[(int)BlockType.WhiteTrim] = Cube("White trim", TexLayer.WhiteTrim, 1.2f, SoundMaterial.Stone, new Color(0.95f, 0.93f, 0.9f), false);
+            defs[(int)BlockType.Slate] = Cube("Slate", TexLayer.Slate, 1.2f, SoundMaterial.Stone, new Color(0.27f, 0.29f, 0.36f), false);
+            defs[(int)BlockType.RoseTile] = Cube("Rose tile", TexLayer.RoseTile, 1.0f, SoundMaterial.Stone, new Color(0.82f, 0.42f, 0.5f), false);
+            defs[(int)BlockType.Window] = Cube("Window", TexLayer.Window, 0.5f, SoundMaterial.Glass, new Color(0.55f, 0.66f, 0.8f), false);
+            defs[(int)BlockType.FlowerPink] = Plant("Rose tulip", TexLayer.FlowerPink, new Color(0.95f, 0.5f, 0.7f));
+            defs[(int)BlockType.FlowerLilac] = Plant("Lilac bell", TexLayer.FlowerLilac, new Color(0.72f, 0.6f, 0.92f));
 
             // Cubes drop themselves unless they say otherwise (grass drops soil).
             for (int i = 1; i < defs.Length; i++)
