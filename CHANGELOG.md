@@ -2,7 +2,7 @@
 
 All notable changes to The Shift. The newest version is at the top.
 
-## Unreleased
+## Version 1.4.0 (16 December 2026)
 
 **New: levels 2 to 5, the blossom clock tower, Winterlight village, the giant archway and the glass garden, a level select and settings**
 
