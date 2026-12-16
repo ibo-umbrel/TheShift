@@ -275,6 +275,143 @@ namespace TheShift.Testing
             Debug.Log($"[LAN test] guest done, noticed host leaving: {disconnected}");
         }
 
+        /// <summary>
+        /// The settings self-test (-settingstest [folder]): opens the settings from the title, steps the rows the way a
+        /// player does and checks each change took effect: the volumes on the listener, the window mode and size, VSync
+        /// and the frame rate limit, and the field of view on the player's camera once the climb begins. Saves nothing.
+        /// Ends with a [TheShift test] SETTINGS line; with a folder, also saves pictures of the screen.
+        /// </summary>
+        private IEnumerator SettingsTest(GameDirector director, string folder)
+        {
+            int failures = 0;
+            void Check(bool ok, string what)
+            {
+                Debug.Log($"[TheShift test] settings {(ok ? "ok" : "FAIL")}: {what}");
+                if (!ok)
+                {
+                    failures++;
+                }
+            }
+            IEnumerator Settle(float seconds)
+            {
+                float t = 0f;
+                while (t < seconds)
+                {
+                    t += Time.unscaledDeltaTime;
+                    yield return null;
+                }
+            }
+            UI.UIButton RowStartingWith(string text)
+            {
+                foreach (UI.UIButton row in director.Settings.DebugRows)
+                {
+                    if (row.Label.Text.StartsWith(text, StringComparison.Ordinal))
+                    {
+                        return row;
+                    }
+                }
+                return null;
+            }
+
+            GameSettings.WindowTest = true;
+            Vector2Int startSize = new Vector2Int(Screen.width, Screen.height);
+            FullScreenMode startMode = Screen.fullScreenMode;
+            Debug.Log($"[TheShift test] settings start: {startMode} {startSize.x}x{startSize.y}, desktop {GameSettings.DesktopSize}, {GameSettings.ResolutionOptions().Count} resolution choices");
+
+            director.OpenSettings();
+            yield return Settle(1f);
+            Check(director.SettingsShown && !director.TitleShown, "settings open over the title");
+            int expectedRows = GameSettings.CanChangeWindow ? 11 : 9;
+            Check(director.Settings.DebugRows.Count == expectedRows, $"{director.Settings.DebugRows.Count} rows");
+            if (folder != null)
+            {
+                Directory.CreateDirectory(folder);
+                ScreenCapture.CaptureScreenshot(Path.Combine(folder, "settings.png"));
+                yield return Settle(0.5f);
+            }
+
+            RowStartingWith("Master volume").Step(-1);
+            Check(GameSettings.MasterVolumePercent == 90 && Mathf.Abs(AudioListener.volume - GameConfig.MasterVolume * 0.9f) < 0.001f, $"master volume 90%, listener {AudioListener.volume:F3}");
+            RowStartingWith("Master volume").Step(1);
+            RowStartingWith("Master volume").Step(1);
+            Check(GameSettings.MasterVolumePercent == 0 && AudioListener.volume == 0f, "master volume wraps from 100% to 0% and mutes");
+            RowStartingWith("Master volume").Activate();
+            Check(GameSettings.MasterVolumePercent == 10, "a click steps the volume forward");
+            RowStartingWith("Music").Step(-1);
+            Check(GameSettings.MusicVolumePercent == 90 && Mathf.Abs(GameSettings.MusicMix - GameConfig.MusicVolume * 0.9f) < 0.001f, "music 90%");
+            RowStartingWith("Effects").Step(-1);
+            Check(GameSettings.EffectsVolumePercent == 90, "effects 90%");
+            RowStartingWith("Wind and water").Step(-1);
+            Check(GameSettings.AmbienceVolumePercent == 90, "wind and water 90%");
+            RowStartingWith("Mouse sensitivity").Step(1);
+            Check(GameSettings.MouseSensitivityPercent == 110 && Mathf.Abs(GameSettings.MouseSensitivity - GameConfig.MouseSensitivity * 1.1f) < 0.0001f, "mouse sensitivity 110%");
+            RowStartingWith("Invert mouse").Step(1);
+            Check(GameSettings.InvertMouseY, "invert mouse on");
+            RowStartingWith("Field of view").Step(1);
+            Check(GameSettings.FieldOfView == Mathf.RoundToInt(GameConfig.FieldOfView) + GameSettings.FieldOfViewStep, $"field of view {GameSettings.FieldOfView}");
+            Check(RowStartingWith("Field of view").Label.Text.EndsWith(GameSettings.FieldOfView.ToString(), StringComparison.Ordinal), "the row shows the new value");
+
+            UI.UIButton frameRow = RowStartingWith("Frame rate limit");
+            Check(!frameRow.Interactable, "frame rate limit is set by VSync while VSync is on");
+            RowStartingWith("VSync").Step(1);
+            Check(!GameSettings.VSync && QualitySettings.vSyncCount == 0 && frameRow.Interactable, "VSync off");
+            frameRow.Step(1);
+            Check(GameSettings.FrameRateLimit == 30 && Application.targetFrameRate == 30, $"frame rate limit 30, target {Application.targetFrameRate}");
+            yield return Settle(0.5f);
+            int frames = 0;
+            float elapsed = 0f;
+            while (elapsed < 2f)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                frames++;
+                yield return null;
+            }
+            float fps = frames / elapsed;
+            Check(fps < 36f, $"the limit holds: {fps:F1} fps");
+            RowStartingWith("VSync").Step(1);
+            Check(GameSettings.VSync && QualitySettings.vSyncCount == 1 && Application.targetFrameRate == -1, "VSync back on");
+
+            if (GameSettings.CanChangeWindow)
+            {
+                UI.UIButton windowRow = RowStartingWith("Window");
+                windowRow.Step(1);
+                yield return Settle(2f);
+                Vector2Int size = GameSettings.TargetSize();
+                Check(GameSettings.Window == WindowMode.Windowed && Screen.fullScreenMode == FullScreenMode.Windowed, $"windowed: {Screen.fullScreenMode}");
+                Check(Screen.width == size.x && Screen.height == size.y, $"window size {Screen.width}x{Screen.height}, wanted {size.x}x{size.y}");
+                if (folder != null)
+                {
+                    ScreenCapture.CaptureScreenshot(Path.Combine(folder, "settings-windowed.png"));
+                    yield return Settle(0.5f);
+                }
+                RowStartingWith("Resolution").Step(1);
+                yield return Settle(2f);
+                Vector2Int chosen = GameSettings.Resolution;
+                Check(chosen != Vector2Int.zero && Screen.width == chosen.x && Screen.height == chosen.y, $"window resized to {Screen.width}x{Screen.height}, chose {chosen.x}x{chosen.y}");
+                RowStartingWith("Resolution").Step(-1);
+                yield return Settle(2f);
+                size = GameSettings.TargetSize();
+                Check(GameSettings.Resolution == Vector2Int.zero && Screen.width == size.x && Screen.height == size.y, $"back to the default window {Screen.width}x{Screen.height}");
+                windowRow.Step(1);
+                yield return Settle(2.5f);
+                Vector2Int desktop = GameSettings.DesktopSize;
+                Check(Screen.fullScreenMode == FullScreenMode.FullScreenWindow && Screen.width == desktop.x && Screen.height == desktop.y, $"fullscreen: {Screen.fullScreenMode} {Screen.width}x{Screen.height}, desktop {desktop.x}x{desktop.y}");
+            }
+
+            // The field of view reaches the player's camera once the climb begins.
+            director.Settings.OnBack();
+            yield return Settle(1f);
+            Check(!director.SettingsShown && director.TitleShown, "Back returns to the title");
+            director.BeginClimb();
+            yield return Settle(4f);
+            Check(director.Player != null && Mathf.Abs(director.Player.Camera.fieldOfView - GameSettings.FieldOfView) < 1f, $"player camera field of view {(director.Player != null ? director.Player.Camera.fieldOfView : 0f):F1}");
+
+            GameSettings.ResetToDefaults();
+            Check(GameSettings.MasterVolumePercent == 100 && GameSettings.FieldOfView == Mathf.RoundToInt(GameConfig.FieldOfView) && !GameSettings.InvertMouseY && GameSettings.Window == WindowMode.Fullscreen, "reset to defaults");
+            yield return Settle(1.5f);
+            Debug.Log($"[TheShift test] SETTINGS passed={failures == 0} failures={failures} errors={_errors} final={Screen.fullScreenMode} {Screen.width}x{Screen.height}");
+        }
+
         public static void Event(string text)
         {
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -291,12 +428,13 @@ namespace TheShift.Testing
             int lanIndex = Array.IndexOf(args, "-lantest");
             int levelIndex = Array.IndexOf(args, "-level");
             bool fallTest = Array.IndexOf(args, "-falltest") >= 0;
+            int settingsIndex = Array.IndexOf(args, "-settingstest");
             if (Array.IndexOf(args, "-streamtest") >= 0)
             {
                 // A small third level after the last real one, so level N-1 can be seen to unload.
                 LevelCatalog.AppendTestLevel();
             }
-            if (!autoplay && !fallTest && shotIndex < 0 && lanIndex < 0 && Array.IndexOf(args, "-presskit") < 0 && Array.IndexOf(args, "-coverkit") < 0)
+            if (!autoplay && !fallTest && shotIndex < 0 && lanIndex < 0 && settingsIndex < 0 && Array.IndexOf(args, "-presskit") < 0 && Array.IndexOf(args, "-coverkit") < 0)
             {
                 yield break;
             }
@@ -313,6 +451,13 @@ namespace TheShift.Testing
                 yield break;
             }
             yield return new WaitForSeconds(2f);
+            if (settingsIndex >= 0)
+            {
+                string folder = settingsIndex + 1 < args.Length && !args[settingsIndex + 1].StartsWith("-") ? args[settingsIndex + 1] : null;
+                yield return SettingsTest(director, folder);
+                Application.Quit();
+                yield break;
+            }
             if (lanIndex >= 0 && lanIndex + 1 < args.Length)
             {
                 yield return LanTest(director, args[lanIndex + 1]);

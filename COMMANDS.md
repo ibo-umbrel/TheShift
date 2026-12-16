@@ -198,6 +198,15 @@ start (add `-level N` for a later level):
 .\Builds\Windows\TheShift.exe -falltest -logFile Builds/test-logs/falltest.log
 ```
 
+**Settings check**, ending with a `[TheShift test] SETTINGS` line: opens the settings from the title and steps each
+row the way a player does, checking the volumes reach the listener, the frame rate limit holds with VSync off, the
+game goes windowed at the default size, resizes and returns to fullscreen, and the field of view reaches the
+player's camera. Test runs never save settings. Add a folder to save pictures of the settings screen:
+
+```powershell
+.\Builds\Windows\TheShift.exe -settingstest "Builds/test-logs/settings" -logFile Builds/test-logs/settingstest.log
+```
+
 **Audio watch.** Add `-audiowatch` to `-autoplay` to listen to the mixed output during the climb and log every
 silent stretch, every stretch of invalid (NaN) samples and every cut in the ambience, with an
 `[TheShift audio] RESULT` line at the end:

@@ -4,7 +4,7 @@ All notable changes to The Shift. The newest version is at the top.
 
 ## Unreleased
 
-**New: levels 2 to 5, the blossom clock tower, Winterlight village, the giant archway and the glass garden, and a level select**
+**New: levels 2 to 5, the blossom clock tower, Winterlight village, the giant archway and the glass garden, a level select and settings**
 
 - **Level 2, the blossom clock tower.** From level 1's summit an arched bridge and three petal stones lead onto a
   wide floating valley of cherry blossom trees and flower meadows, with a stream that pours off its edge and the
@@ -37,6 +37,10 @@ All notable changes to The Shift. The newest version is at the top.
 - **Lifts.** Lifts rise and fall on their own timetable, waiting a few seconds at the bottom and the top. Step on
   while one waits and it carries you up; you cannot be trapped under one.
 
+- **Settings.** A new settings screen on the title and in the pause menu: master, music, effects and wind and
+  water volume; fullscreen or windowed with a choice of resolution; VSync and a frame rate limit (30 to 240 fps, or
+  none); mouse sensitivity, invert mouse and the field of view (60 to 100). Changes apply at once and are saved on
+  your computer; "Reset to defaults" puts everything back.
 - **Level select.** "Begin the climb" now opens a popup with the five planned levels. Levels you have reached can be
   started; later levels show as locked, and levels not built yet as "Coming soon". The highest level reached is
   saved on your computer. This replaces the "Continue at level N" button.

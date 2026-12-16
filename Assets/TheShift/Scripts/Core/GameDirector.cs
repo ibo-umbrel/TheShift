@@ -93,6 +93,7 @@ namespace TheShift
         private TitleScreen _title;
         private LevelSelectScreen _levelSelect;
         private PauseMenu _pause;
+        private SettingsScreen _settings;
         private EndingScreen _ending;
         private Fader _fader;
         private Canvas _canvas;
@@ -142,8 +143,8 @@ namespace TheShift
 
         private IEnumerator Start()
         {
-            Application.targetFrameRate = -1;
-            QualitySettings.vSyncCount = 1;
+            GameSettings.Load();
+            GameSettings.ApplyDisplay();
             _urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
             ApplyRenderScale(1f);
 
@@ -240,7 +241,7 @@ namespace TheShift
             go.tag = "MainCamera";
             _camera = go.AddComponent<Camera>();
             _camera.clearFlags = CameraClearFlags.Skybox;
-            _camera.fieldOfView = GameConfig.FieldOfView;
+            _camera.fieldOfView = GameSettings.FieldOfView;
             _camera.nearClipPlane = 0.05f;
             _camera.farClipPlane = 1400f;
             go.AddComponent<AudioListener>();
@@ -273,6 +274,10 @@ namespace TheShift
             _pause.OnResume = Resume;
             _pause.OnTitle = BackToTitle;
             _pause.OnOpenLan = OpenToLan;
+            _pause.OnSettings = OpenSettings;
+            _title.OnSettings = OpenSettings;
+            _settings = new SettingsScreen(_canvas.transform);
+            _settings.OnBack = CloseSettings;
             _lanBrowser = new LanBrowserScreen(_canvas.transform);
             _lanBrowser.OnJoin = JoinLanGame;
             _lanBrowser.OnBack = CloseLanBrowser;
@@ -457,6 +462,44 @@ namespace TheShift
             _title.Hide();
             _levelSelect.Show();
         }
+
+        /// <summary>Opens the settings popup over the title or the pause menu.</summary>
+        public void OpenSettings()
+        {
+            if (State == GameState.Title && (_transitioning || _reloading))
+            {
+                return;
+            }
+            if (State != GameState.Title && State != GameState.Paused)
+            {
+                return;
+            }
+            _title.Hide();
+            _pause.Hide();
+            _settings.Show();
+            AudioManager.Instance?.Play(SoundId.UiOpen, 0.4f);
+        }
+
+        private void CloseSettings()
+        {
+            if (!_settings.Shown)
+            {
+                return;
+            }
+            _settings.Hide();
+            if (State == GameState.Paused)
+            {
+                _pause.Show();
+            }
+            else if (State == GameState.Title && !_transitioning && !_reloading)
+            {
+                _title.Show();
+            }
+        }
+
+        public bool SettingsShown => _settings != null && _settings.Shown;
+        public SettingsScreen Settings => _settings;
+        public bool TitleShown => _title != null && _title.Shown;
 
         private void CloseLevelSelect()
         {
@@ -921,7 +964,7 @@ namespace TheShift
             _camera.transform.SetParent(_player.CameraRig, false);
             _camera.transform.localPosition = Vector3.zero;
             _camera.transform.localRotation = Quaternion.identity;
-            _camera.fieldOfView = GameConfig.FieldOfView;
+            _camera.fieldOfView = GameSettings.FieldOfView;
             if (PostFx.Instance != null)
             {
                 PostFx.Instance.EndingAmount = 0f;
@@ -960,7 +1003,7 @@ namespace TheShift
             Transform rig = _player.CameraRig;
             _camera.transform.position = Vector3.Lerp(_cutsceneReturnFrom, rig.position, f);
             _camera.transform.rotation = Quaternion.Slerp(_cutsceneReturnRotation, rig.rotation, f);
-            _camera.fieldOfView = Mathf.Lerp(_camera.fieldOfView, GameConfig.FieldOfView, f);
+            _camera.fieldOfView = Mathf.Lerp(_camera.fieldOfView, GameSettings.FieldOfView, f);
             if (PostFx.Instance != null)
             {
                 PostFx.Instance.EndingAmount *= 1f - f;
@@ -1004,6 +1047,7 @@ namespace TheShift
             _title?.Tick(dt);
             _levelSelect?.Tick(dt);
             _pause?.Tick(dt);
+            _settings?.Tick(dt);
             _ending?.Tick(dt);
             _lanBrowser?.Tick(dt);
             _directConnect?.Tick(dt);
@@ -1019,9 +1063,16 @@ namespace TheShift
                 case GameState.Title:
                     _titleTime += dt;
                     PlaceTitleCamera(_titleTime);
-                    if (_levelSelect.Shown && UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.escapeKey.wasPressedThisFrame)
+                    if (UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.escapeKey.wasPressedThisFrame)
                     {
-                        CloseLevelSelect();
+                        if (_settings.Shown)
+                        {
+                            CloseSettings();
+                        }
+                        else if (_levelSelect.Shown)
+                        {
+                            CloseLevelSelect();
+                        }
                     }
                     if (_world != null && !_world.Ready)
                     {
@@ -1035,7 +1086,14 @@ namespace TheShift
                 case GameState.Paused:
                     if (UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.escapeKey.wasPressedThisFrame && !_pauseOpenedThisFrame)
                     {
-                        Resume();
+                        if (_settings.Shown)
+                        {
+                            CloseSettings();
+                        }
+                        else
+                        {
+                            Resume();
+                        }
                     }
                     break;
                 case GameState.Cutscene:

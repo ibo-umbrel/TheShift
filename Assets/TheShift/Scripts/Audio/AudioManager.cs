@@ -80,7 +80,7 @@ namespace TheShift.Audio
         public void Initialise(Transform listener)
         {
             _listener = listener;
-            AudioListener.volume = GameConfig.MasterVolume;
+            AudioListener.volume = GameSettings.ListenerVolume;
             _pool = new AudioSource[PoolSize];
             for (int i = 0; i < PoolSize; i++)
             {
@@ -165,7 +165,7 @@ namespace TheShift.Audio
             s.transform.position = _listener != null ? _listener.position : Vector3.zero;
             s.spatialBlend = 0f;
             s.clip = clip;
-            s.volume = volume * GameConfig.SfxVolume;
+            s.volume = volume * GameSettings.EffectsMix;
             s.pitch = pitch * (1f + Random.Range(-pitchJitter, pitchJitter));
             s.Play();
         }
@@ -183,7 +183,7 @@ namespace TheShift.Audio
             s.maxDistance = maxDistance;
             s.minDistance = Mathf.Min(3f, maxDistance * 0.1f);
             s.clip = clip;
-            s.volume = volume * GameConfig.SfxVolume;
+            s.volume = volume * GameSettings.EffectsMix;
             s.pitch = pitch * (1f + Random.Range(-pitchJitter, pitchJitter));
             s.Play();
         }
@@ -269,7 +269,7 @@ namespace TheShift.Audio
             float altitude = _listener.position.y;
             // A gentle dip only: deep ducking read as the sound cutting out.
             _duck = Mathf.MoveTowards(_duck, Time.unscaledTime < _duckUntil ? 0.75f : 1f, Time.unscaledDeltaTime * 0.25f);
-            float ambience = GameConfig.AmbienceVolume * _duck * (1f - FallIntensity);
+            float ambience = GameSettings.AmbienceMix * _duck * (1f - FallIntensity);
             float windTarget = Mathf.Lerp(0.07f, 0.16f, Mathf.InverseLerp(40f, 160f, altitude)) * ambience;
             SetLoopVolume(_wind, windTarget, Time.deltaTime * 0.2f);
             // The calm bed sits a little lower at night, when the crickets and the stars take over.
@@ -290,7 +290,7 @@ namespace TheShift.Audio
 
         private void UpdateMusic()
         {
-            float volume = (MusicEnabled ? 1f : 0f) * _musicVolume * GameConfig.MusicVolume * _duck * (1f - FallIntensity);
+            float volume = (MusicEnabled ? 1f : 0f) * _musicVolume * GameSettings.MusicMix * _duck * (1f - FallIntensity);
             if (Time.time > _nextPad)
             {
                 _chordIndex = (_chordIndex + 1) % ChordRoots.Length;

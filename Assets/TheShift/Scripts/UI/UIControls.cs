@@ -81,6 +81,7 @@ namespace TheShift.UI
         public static bool Down => Mouse.current != null && Mouse.current.leftButton.isPressed;
         public static bool Released => Mouse.current != null && Mouse.current.leftButton.wasReleasedThisFrame;
         public static bool Pressed => Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
+        public static bool RightReleased => Mouse.current != null && Mouse.current.rightButton.wasReleasedThisFrame;
     }
 
     /// <summary>A wooden plaque button with distinct hover, pressed and keyboard-selected states.</summary>
@@ -89,6 +90,11 @@ namespace TheShift.UI
         public readonly RectTransform Root;
         public readonly PixelText Label;
         public Action OnClick;
+        /// <summary>
+        /// For a setting: steps its value (+1 or -1). A click steps forward, a right click back, and Left or Right
+        /// (A or D) step it while it is selected.
+        /// </summary>
+        public Action<int> OnStep;
         public bool Selected;
         public bool Interactable = true;
 
@@ -142,6 +148,10 @@ namespace TheShift.UI
             {
                 _pressed = false;
             }
+            if (over && OnStep != null && Pointer.RightReleased)
+            {
+                Step(-1);
+            }
             bool lit = _hover || Selected;
             _image.sprite = _pressed && over ? _pressedSprite : (lit ? _hoverSprite : _normal);
             _image.color = Interactable ? Color.white : new Color(0.6f, 0.6f, 0.6f, 0.8f);
@@ -159,8 +169,23 @@ namespace TheShift.UI
             {
                 return;
             }
+            if (OnStep != null)
+            {
+                Step(1);
+                return;
+            }
             AudioManager.Instance?.Play(SoundId.UiClick, 0.6f, 0.04f);
             OnClick?.Invoke();
+        }
+
+        public void Step(int direction)
+        {
+            if (!Interactable || OnStep == null)
+            {
+                return;
+            }
+            AudioManager.Instance?.Play(SoundId.UiClick, 0.6f, 0.04f);
+            OnStep(direction);
         }
     }
 
@@ -224,6 +249,17 @@ namespace TheShift.UI
             for (int i = 0; i < Buttons.Count; i++)
             {
                 Buttons[i].Selected = i == _selected;
+            }
+            if (kb != null && _selected >= 0 && _selected < Buttons.Count && Buttons[_selected].OnStep != null)
+            {
+                if (kb.rightArrowKey.wasPressedThisFrame || kb.dKey.wasPressedThisFrame)
+                {
+                    Buttons[_selected].Step(1);
+                }
+                else if (kb.leftArrowKey.wasPressedThisFrame || kb.aKey.wasPressedThisFrame)
+                {
+                    Buttons[_selected].Step(-1);
+                }
             }
             if (kb != null && _selected >= 0 && _selected < Buttons.Count && (kb.enterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame))
             {

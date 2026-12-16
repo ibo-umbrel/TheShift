@@ -58,7 +58,7 @@ namespace TheShift.Player
             float dt = Time.deltaTime;
             // Lights up quickly, dies down a little slower, like a real flame.
             _strength = Mathf.MoveTowards(_strength, On ? 1f : 0f, dt * (On ? 5f : 3f));
-            _crackle.volume = _strength * 0.1f * GameConfig.SfxVolume;
+            _crackle.volume = _strength * 0.1f * GameSettings.EffectsMix;
             if (_strength <= 0f && _crackle.isPlaying)
             {
                 _crackle.Stop();

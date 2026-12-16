@@ -587,7 +587,7 @@ namespace TheShift.Testing
             Check(_p.Velocity.magnitude < 0.5f, $"velocity {_p.Velocity.magnitude:F2}");
             Check(Mathf.Abs(Mathf.DeltaAngle(_p.Yaw, _d.Fall.CheckpointYaw)) < 1f, $"yaw {_p.Yaw:F1} vs {_d.Fall.CheckpointYaw:F1}");
             Check(_p.ExtraFov == 0f && _p.PitchBias == 0f && _p.ShakeAmount < 0.05f, $"camera fov+{_p.ExtraFov:F1} bias {_p.PitchBias:F1} shake {_p.ShakeAmount:F2}");
-            Check(Mathf.Abs(_p.Camera.fieldOfView - GameConfig.FieldOfView) < 1f, $"field of view {_p.Camera.fieldOfView:F1}");
+            Check(Mathf.Abs(_p.Camera.fieldOfView - GameSettings.FieldOfView) < 1f, $"field of view {_p.Camera.fieldOfView:F1}");
             Check(_p.TerminalVelocity == GameConfig.TerminalVelocity, $"terminal velocity {_p.TerminalVelocity}");
             Check(hands == null || hands.FallPose == 0f, "hands still in the fall pose");
             Check(_p.MovementEnabled, "movement still disabled");

@@ -151,6 +151,11 @@ beneath you.
 
 In the web version Ctrl does not run, because Ctrl+W closes the browser tab; double-tap W instead.
 
+**Settings** are on the title screen and in the pause menu: master, music, effects and wind and water volume;
+fullscreen or windowed and the resolution; VSync and a frame rate limit; mouse sensitivity, invert mouse and the
+field of view. Click a setting (or press Right) to step it on, right-click it (or press Left) to step it back. Changes
+apply at once and are saved on your computer. In the browser, use the browser's own fullscreen button.
+
 ## LAN multiplayer (Windows and Linux)
 
 Up to five players on the same local network can climb one world together, much like Minecraft's "Open to LAN".

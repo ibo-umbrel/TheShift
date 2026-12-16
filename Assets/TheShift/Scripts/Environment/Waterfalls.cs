@@ -157,9 +157,9 @@ namespace TheShift.Environment
             source.rolloffMode = AudioRolloffMode.Logarithmic;
             source.minDistance = 3f * spec.Width;
             source.maxDistance = 70f;
-            source.volume = Mathf.Clamp01(0.15f + spec.Width * 0.12f) * GameConfig.AmbienceVolume;
             source.dopplerLevel = 0f;
             source.priority = 24;
+            AmbienceVolume.Attach(source, Mathf.Clamp01(0.15f + spec.Width * 0.12f) * GameConfig.AmbienceVolume);
             source.Play();
         }
     }

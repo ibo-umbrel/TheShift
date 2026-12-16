@@ -54,6 +54,7 @@ namespace TheShift.UI
         public Action OnBegin;
         public Action OnQuit;
         public Action OnJoinLan;
+        public Action OnSettings;
         private readonly UIButton _begin;
         private readonly UIButton _join;
         private readonly RectTransform _loading;
@@ -77,11 +78,14 @@ namespace TheShift.UI
             _begin = new UIButton(Root, "Begin the climb", new Vector2(0.5f, 0.5f), new Vector2(-400f, -140f), new Vector2(456f, 96f), 4f);
             _begin.OnClick = () => OnBegin?.Invoke();
             Menu.Add(_begin);
+            var settings = new UIButton(Root, "Settings", new Vector2(0.5f, 0.5f), new Vector2(-400f, -244f), new Vector2(400f, 72f), 3f);
+            settings.OnClick = () => OnSettings?.Invoke();
+            Menu.Add(settings);
 #if !UNITY_WEBGL
-            _join = new UIButton(Root, "Join a LAN game", new Vector2(0.5f, 0.5f), new Vector2(-400f, -244f), new Vector2(400f, 72f), 3f);
+            _join = new UIButton(Root, "Join a LAN game", new Vector2(0.5f, 0.5f), new Vector2(-400f, -328f), new Vector2(400f, 72f), 3f);
             _join.OnClick = () => OnJoinLan?.Invoke();
             Menu.Add(_join);
-            var quit = new UIButton(Root, "Quit", new Vector2(0.5f, 0.5f), new Vector2(-400f, -328f), new Vector2(300f, 72f), 3f);
+            var quit = new UIButton(Root, "Quit", new Vector2(0.5f, 0.5f), new Vector2(-400f, -412f), new Vector2(300f, 72f), 3f);
             quit.OnClick = () => OnQuit?.Invoke();
             Menu.Add(quit);
 #endif
@@ -181,6 +185,7 @@ namespace TheShift.UI
         public Action OnResume;
         public Action OnTitle;
         public Action OnOpenLan;
+        public Action OnSettings;
         private readonly UIButton _lan;
 
         public PauseMenu(Transform canvas)
@@ -193,15 +198,18 @@ namespace TheShift.UI
             var resume = new UIButton(Root, "Resume", new Vector2(0.5f, 0.5f), new Vector2(-300f, 30f), new Vector2(400f, 84f), 4f);
             resume.OnClick = () => OnResume?.Invoke();
             Menu.Add(resume);
-            var back = new UIButton(Root, "Back to the title", new Vector2(0.5f, 0.5f), new Vector2(-300f, -80f), new Vector2(400f, 72f), 3f);
+            var settings = new UIButton(Root, "Settings", new Vector2(0.5f, 0.5f), new Vector2(-300f, -76f), new Vector2(400f, 72f), 3f);
+            settings.OnClick = () => OnSettings?.Invoke();
+            Menu.Add(settings);
+            var back = new UIButton(Root, "Back to the title", new Vector2(0.5f, 0.5f), new Vector2(-300f, -160f), new Vector2(400f, 72f), 3f);
             back.OnClick = () => OnTitle?.Invoke();
             Menu.Add(back);
 #if !UNITY_WEBGL
-            _lan = new UIButton(Root, "Open to LAN", new Vector2(0.5f, 0.5f), new Vector2(-300f, -170f), new Vector2(400f, 72f), 3f);
+            _lan = new UIButton(Root, "Open to LAN", new Vector2(0.5f, 0.5f), new Vector2(-300f, -244f), new Vector2(400f, 72f), 3f);
             _lan.OnClick = () => OnOpenLan?.Invoke();
             Menu.Add(_lan);
 #endif
-            var hint = UIFactory.Label("Click hint", Root, new Vector2(0.5f, 0.5f), new Vector2(-300f, _lan != null ? -250f : -170f), new Vector2(600f, 30f), "Click the game to keep climbing", 2f, new Color(1f, 0.9f, 0.75f), TextAlign.Center);
+            var hint = UIFactory.Label("Click hint", Root, new Vector2(0.5f, 0.5f), new Vector2(-300f, _lan != null ? -320f : -236f), new Vector2(600f, 30f), "Click the game to keep climbing", 2f, new Color(1f, 0.9f, 0.75f), TextAlign.Center);
             hint.ShadowColor = new Color(0f, 0f, 0f, 0.8f);
             ControlsCard.Build(Root, new Vector2(0.5f, 0.5f), new Vector2(330f, 0f));
         }

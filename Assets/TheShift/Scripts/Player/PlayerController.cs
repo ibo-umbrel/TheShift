@@ -76,7 +76,7 @@ namespace TheShift.Player
             cam.transform.localRotation = Quaternion.identity;
             cam.nearClipPlane = 0.05f;
             cam.farClipPlane = 1400f;
-            cam.fieldOfView = GameConfig.FieldOfView;
+            cam.fieldOfView = GameSettings.FieldOfView;
         }
 
         public void Teleport(Vector3 feet, float yaw, float pitch)
@@ -109,7 +109,7 @@ namespace TheShift.Player
             TerminalVelocity = GameConfig.TerminalVelocity;
             if (Camera != null)
             {
-                Camera.fieldOfView = GameConfig.FieldOfView;
+                Camera.fieldOfView = GameSettings.FieldOfView;
             }
             Teleport(feet, yaw, pitch);
         }
@@ -128,9 +128,9 @@ namespace TheShift.Player
                 }
                 else
                 {
-                    Yaw += Input.LookDelta.x * GameConfig.MouseSensitivity;
+                    Yaw += Input.LookDelta.x * GameSettings.MouseSensitivity;
                     // Pitch is positive when looking up, and moving the mouse up gives a positive delta.
-                    Pitch += Input.LookDelta.y * GameConfig.MouseSensitivity;
+                    Pitch += Input.LookDelta.y * GameSettings.MouseSensitivity * (GameSettings.InvertMouseY ? -1f : 1f);
                 }
                 Pitch = Mathf.Clamp(Pitch, -89f, 89f);
             }
@@ -630,7 +630,7 @@ namespace TheShift.Player
 
             if (Camera != null)
             {
-                float targetFov = GameConfig.FieldOfView + ExtraFov + (Input.Sprint && Velocity.sqrMagnitude > 25f ? 5f : 0f);
+                float targetFov = GameSettings.FieldOfView + ExtraFov + (Input.Sprint && Velocity.sqrMagnitude > 25f ? 5f : 0f);
                 Camera.fieldOfView = Mathf.Lerp(Camera.fieldOfView, targetFov, 1f - Mathf.Exp(-6f * dt));
             }
         }
